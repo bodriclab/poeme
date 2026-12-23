@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../state/app_state.dart';
+import 'gems.dart';
 
 import 'add_screen.dart';
 import 'friends_screen.dart';
@@ -19,6 +23,14 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
+    final st = context.watch<AppState>();
+    if (st.pendingPromotion != null) {
+      // message sobre au passage de grade (une seule fois par grade)
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final g = st.takePromotion();
+        if (g != null && mounted) showPromotion(context, g);
+      });
+    }
     final pages = <Widget>[
       TodayScreen(onGoToAdd: () => goTo(2)),
       const MyPoemsScreen(),

@@ -7,6 +7,7 @@ import 'package:poeme/core/scheduler.dart';
 import 'package:poeme/models/catalog.dart';
 import 'package:poeme/models/poem.dart';
 import 'package:poeme/services/poem_parser.dart';
+import 'package:poeme/services/store.dart';
 import 'package:poeme/services/social.dart';
 import 'package:poeme/services/suggestions.dart';
 import 'package:poeme/services/updater.dart';
@@ -158,6 +159,24 @@ void main() {
       expect(r.first.when.minute, 30);
       expect(r.first.when.day, 24);
       expect(r.first.body, contains('Le Lac'));
+    });
+
+    test('migration au lancement : poèmes enregistrés avec des ſ et & sont nettoyés', () async {
+      final dir = Directory.systemTemp.createTempSync('poeme_mig');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final store = Store(File('${dir.path}/d.json'));
+      final old = AppState(catalog: catalog, clock: () => now);
+      old.addQueued(ParsedPoem(page: 'M', title: 'Stances', poet: 'Marbeuf', collection: 'Recueil', lines: ['L\u2019amour eſt auſſi grand', 'Pierre & Paul', '', 'Dieu\u00A0!']));
+      await store.write(old.toJson());
+      final fresh = AppState(catalog: catalog, store: store, clock: () => now);
+      await fresh.load();
+      final p = fresh.poem('M')!;
+      expect(p.lines, ['L\u2019amour est aussi grand', 'Pierre et Paul', '', 'Dieu !']);
+      expect(p.title, 'Stances');
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      final saved = await store.read();
+      expect(jsonEncode(saved), isNot(contains('\u017F')));
+      fresh.dispose();
     });
 
     test('sérialisation JSON aller-retour', () {

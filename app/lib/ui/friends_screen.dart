@@ -6,6 +6,8 @@ import '../core/dates.dart';
 import '../services/social.dart';
 import '../state/app_state.dart';
 import 'connect_form.dart';
+import 'friend_detail.dart';
+import 'gems.dart';
 import 'widgets.dart';
 
 class FriendsScreen extends StatelessWidget {
@@ -119,13 +121,13 @@ class _ConnectedState extends State<_Connected> {
     if (b == null) return [];
     final t = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
-    final rows = [...b]..sort((x, y) => byPoems ? (y.poems != x.poems ? y.poems.compareTo(x.poems) : y.score.compareTo(x.score)) : y.score.compareTo(x.score));
+    final rows = [...b]..sort((x, y) => byPoems ? (y.poems != x.poems ? y.poems.compareTo(x.poems) : y.gems.compareTo(x.gems)) : y.gems.compareTo(x.gems));
     return [
       const SizedBox(height: 8),
       Row(children: [
         const Text('Trier par :'),
         const SizedBox(width: 8),
-        ChoiceChip(label: const Text('Score'), selected: !byPoems, onSelected: (_) => setState(() => byPoems = false)),
+        ChoiceChip(label: const Text('Gemmes'), selected: !byPoems, onSelected: (_) => setState(() => byPoems = false)),
         const SizedBox(width: 8),
         ChoiceChip(label: const Text('Poèmes'), selected: byPoems, onSelected: (_) => setState(() => byPoems = true)),
       ]),
@@ -135,21 +137,25 @@ class _ConnectedState extends State<_Connected> {
           padding: const EdgeInsets.only(bottom: 8),
           child: Card(
             color: rows[i].pseudo == st.settings.pseudo ? cs.primary.withValues(alpha: 0.10) : null,
-            child: Padding(
+            child: InkWell(
+             borderRadius: BorderRadius.circular(14),
+             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => FriendDetailScreen(row: rows[i]))),
+             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Row(children: [
                 SizedBox(width: 34, child: Text('${i + 1}', style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: i == 0 ? cs.primary : cs.secondary))),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(rows[i].pseudo + (rows[i].pseudo == st.settings.pseudo ? ' (toi)' : ''), style: t.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                    Text(rows[i].grade.name, style: t.bodyLarge?.copyWith(fontWeight: FontWeight.w700, color: cs.primary)),
                     Text('${rows[i].poems} poème${rows[i].poems > 1 ? 's' : ''} · ${rows[i].streak} j de suite · ${rows[i].reviewsWeek} récitations / 7 j', style: t.bodyMedium?.copyWith(color: cs.secondary)),
+                    if (rows[i].recent.isNotEmpty) Text('Dernier : « ${rows[i].recent.first.title} »', style: t.bodySmall?.copyWith(color: cs.secondary, fontStyle: FontStyle.italic), maxLines: 1, overflow: TextOverflow.ellipsis),
                   ]),
                 ),
-                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text('${rows[i].score.round()}', style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: cs.primary)),
-                  Text('points', style: t.bodySmall),
-                ]),
+                GemCount(rows[i].gems, style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: cs.primary), iconSize: 22),
+                const Icon(Icons.chevron_right),
               ]),
+             ),
             ),
           ),
         ),

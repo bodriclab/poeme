@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../core/dates.dart';
 import '../core/scheduler.dart';
+import '../core/grades.dart';
 import '../core/scoring.dart';
 import '../models/catalog.dart';
 import '../models/poem.dart';
@@ -34,6 +35,7 @@ class AppSettings {
   String? draftUrl;
   String? draftPseudo;
   String? draftCode;
+  int maxGrade = -1; // plus haut grade déjà atteint (pour n'annoncer chaque grade qu'une fois)
 
   Map<String, dynamic> toJson() => {
         'reminderHour': reminderHour,
@@ -49,6 +51,7 @@ class AppSettings {
         'draftUrl': draftUrl,
         'draftPseudo': draftPseudo,
         'draftCode': draftCode,
+        'maxGrade': maxGrade,
       };
 
   static AppSettings fromJson(Map<String, dynamic>? j) {
@@ -67,6 +70,7 @@ class AppSettings {
     s.draftUrl = j['draftUrl'] as String?;
     s.draftPseudo = j['draftPseudo'] as String?;
     s.draftCode = j['draftCode'] as String?;
+    s.maxGrade = j['maxGrade'] as int? ?? -1;
     return s;
   }
 }
@@ -118,6 +122,23 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  bool _normalizeEntry(PoemEntry p) {
+    var changed = false;
+    final lines = [for (final l in p.lines) normalizeText(l)];
+    for (var i = 0; i < lines.length; i++) {
+      if (lines[i] != p.lines[i]) changed = true;
+    }
+    if (changed) p.lines = lines;
+    final title = normalizeText(p.title), poet = normalizeText(p.poet), coll = normalizeText(p.collection);
+    if (title != p.title || poet != p.poet || coll != p.collection) {
+      p.title = title;
+      p.poet = poet;
+      p.collection = coll;
+      changed = true;
+    }
+    return changed;
+  }
+
   void _loadConnectFields() {
     _syncingFields = true;
     connectUrl.text = settings.draftUrl ?? settings.serverUrl ?? kDefaultServerUrl;
@@ -161,14 +182,21 @@ class AppState extends ChangeNotifier {
       final e = PoemEntry.fromJson((p as Map).cast<String, dynamic>());
       poems[e.id] = e;
     }
+    // Migration : anciens glyphes (ſ, ligatures, & isolé, espaces insécables) des poèmes déjà enregistrés.
+    var migrated = false;
+    for (final p in poems.values) {
+      migrated |= _normalizeEntry(p);
+    }
+    if (migrated) _saveTimer = Timer(const Duration(milliseconds: 100), () => store?.write(toJson()));
     pendingEvents
       ..clear()
       ..addAll((j['pendingEvents'] as List? ?? const []).map((e) => (e as Map).cast<String, dynamic>()));
     suggestionsSeen
       ..clear()
       ..addAll((j['suggestionsSeen'] as List? ?? const []).cast<String>());
-    currentSuggestions = (j['currentSuggestions'] as List? ?? const []).cast<String>();
+    currentSuggestions = (j['currentSuggestions'] as List? ?? const []).cast<String>().toList(); // liste modifiable
     _loadConnectFields();
+    if (settings.maxGrade < 0) settings.maxGrade = gradeProgress(gems).grade.index; // pas d'annonce rétroactive
     _initSocial();
     loaded = true;
     notifyListeners();
@@ -194,7 +222,29 @@ class AppState extends ChangeNotifier {
     await store?.write(toJson());
   }
 
+  /// Gemmes = score arrondi (vers × solidité de mémorisation).
+  int get gems => score.score.round();
+  GradeProgress get gradeProg => gradeProgress(gems);
+
+  /// Grade qui vient d'être débloqué et pas encore annoncé à l'utilisateur.
+  Grade? pendingPromotion;
+
+  Grade? takePromotion() {
+    final g = pendingPromotion;
+    pendingPromotion = null;
+    return g;
+  }
+
+  void _checkPromotion() {
+    final g = gradeProgress(gems).grade;
+    if (g.index > settings.maxGrade) {
+      if (loaded) pendingPromotion = g;
+      settings.maxGrade = g.index;
+    }
+  }
+
   void _changed({bool reschedule = true}) {
+    _checkPromotion();
     notifyListeners();
     _saveTimer?.cancel();
     _saveTimer = Timer(const Duration(milliseconds: 300), () => store?.write(toJson()));

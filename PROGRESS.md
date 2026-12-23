@@ -11,3 +11,7 @@
 - [x] README racine + server/README
 - [x] Dépôt public, tags v0.1.0 puis v0.1.1 (correctif localisation française)
 - [ ] Non vérifié : exécution sur vrai téléphone, notifications reçues, installation de mise à jour, build Docker
+
+- [x] v0.1.1 : correctif localisations fr (zones grises)
+- [x] v0.1.2 : serveur par défaut + champs partagés/persistés, bouton « J'ai appris »
+- [x] v0.2.0 : gemmes + 10 grades, fiches amis, serveur 0.2.0, nettoyage des glyphes anciens (ſ…)

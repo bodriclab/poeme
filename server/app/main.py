@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 from . import ai
 from .db import connect, init_db
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 log = logging.getLogger("poeme")
 TZ = ZoneInfo(os.environ.get("TZ", "Europe/Paris"))
 MAX_USERS = int(os.environ.get("MAX_USERS", "10"))
@@ -140,8 +140,36 @@ def reviews_week(c, user_id: int) -> int:
     ).fetchone()["n"]
 
 
-def public_user(c, u: dict) -> dict:
+# Grades (identiques à ceux de l'appli) : (seuil en gemmes, nom). Gemmes = score arrondi.
+GRADES = [
+    (0, "Apprenti"), (10, "Récitant"), (40, "Lettré"), (100, "Rhapsode"), (220, "Aède"),
+    (450, "Maître"), (800, "Grand Maître"), (1300, "Poète"), (2000, "Immortel"), (3000, "Légende"),
+]
+
+
+def grade_info(gems: int) -> dict:
+    idx = max(i for i, (t, _) in enumerate(GRADES) if gems >= t)
+    nxt = GRADES[idx + 1] if idx + 1 < len(GRADES) else None
     return {
+        "grade_index": idx, "grade": GRADES[idx][1],
+        "next_grade": nxt[1] if nxt else None, "next_grade_at": nxt[0] if nxt else None,
+    }
+
+
+def recent_poems(c, user_id: int, limit: int = 5) -> list[dict]:
+    rows = c.execute(
+        "SELECT type, poem_key, poem_title, poet, day FROM events WHERE user_id=? AND type IN ('learned','known')"
+        " ORDER BY id DESC LIMIT ?", (user_id, limit),
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def public_user(c, u: dict) -> dict:
+    gems = int(round(u["score"]))
+    return {
+        "gems": gems,
+        **grade_info(gems),
+        "recent": recent_poems(c, u["id"], 5),
         "pseudo": u["pseudo"],
         "poems_count": u["poems_count"],
         "known_count": u["known_count"],
@@ -220,6 +248,25 @@ def feed(limit: int = Query(50, ge=1, le=200), user=Depends(current_user)):
             (limit,),
         ).fetchall()
     return [dict(r) for r in rows]
+
+
+@app.get("/api/friends/{pseudo}")
+def friend_detail(pseudo: str, user=Depends(current_user)):
+    """Fiche détaillée d'un ami : stats, grade, derniers poèmes, activité récente."""
+    with connect() as c:
+        row = c.execute("SELECT * FROM users WHERE pseudo=?", (pseudo.strip(),)).fetchone()
+        if not row:
+            raise HTTPException(404, "Ami introuvable")
+        u = dict(row)
+        out = public_user(c, u)
+        out["recent"] = recent_poems(c, u["id"], 10)
+        out["joined"] = u["created_at"]
+        out["activity"] = [dict(r) for r in c.execute(
+            "SELECT type, poem_title, poet, rating, day FROM events WHERE user_id=? AND type IN ('learned','review','known')"
+            " ORDER BY id DESC LIMIT 15", (u["id"],)).fetchall()]
+        out["days_active"] = c.execute(
+            "SELECT COUNT(DISTINCT day) n FROM events WHERE user_id=?", (u["id"],)).fetchone()["n"]
+        return out
 
 
 @app.get("/api/leaderboard")

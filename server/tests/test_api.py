@@ -70,6 +70,16 @@ def test_sync_feed_leaderboard_streak(client):
     feed = client.get("/api/feed", headers=H(tb)).json()
     assert {f["type"] for f in feed} <= {"learned", "review"}  # pas de "known" dans le fil
     assert len(feed) == 3 and feed[0]["pseudo"] == "Alice"
+    # v0.2 : gemmes, grade, derniers poèmes (champs ajoutés, anciens champs inchangés)
+    assert lb[0]["gems"] == 56 and lb[0]["grade"] == "Lettré" and lb[0]["grade_index"] == 2
+    assert lb[0]["next_grade"] == "Rhapsode" and lb[0]["next_grade_at"] == 100
+    assert lb[1]["gems"] == 20 and lb[1]["grade"] == "Récitant" and lb[1]["recent"] == []
+    assert [p["poem_title"] for p in lb[0]["recent"]] == ["Le Cor", "Le Lac"]
+    d = client.get("/api/friends/alice", headers=H(tb)).json()
+    assert d["pseudo"] == "Alice" and d["gems"] == 56 and d["poems_count"] == 2 and d["streak"] >= 1
+    assert d["recent"][0]["type"] == "known" and len(d["activity"]) == 4 and d["days_active"] >= 1 and d["joined"]
+    assert client.get("/api/friends/nobody", headers=H(tb)).status_code == 404
+    assert client.get("/api/friends/alice").status_code == 401
 
 
 def test_streak_consecutive(client):

@@ -29,7 +29,27 @@ class ParsedPoem {
   String get firstLine => lines.firstWhere((l) => l.trim().isNotEmpty, orElse: () => '');
 }
 
-String _clean(String s) => s.replaceAll(RegExp(r'[ \t\r\n]+'), ' ').trim();
+/// Glyphes anciens de Wikisource -> caractères d'aujourd'hui. L'orthographe d'époque est conservée.
+/// ſ -> s, ligatures ﬁ ﬂ ﬀ ﬃ ﬄ ﬅ ﬆ décomposées, « & » isolé -> « et », espaces insécables/fines -> espace,
+/// caractères invisibles (soft hyphen, zéro-largeur, BOM) et U+0346 supprimés. æ/œ sont gardés.
+String normalizeText(String s) {
+  if (s.isEmpty) return s;
+  var t = s
+      .replaceAll('\u017F', 's')
+      .replaceAll('\uFB00', 'ff')
+      .replaceAll('\uFB01', 'fi')
+      .replaceAll('\uFB02', 'fl')
+      .replaceAll('\uFB03', 'ffi')
+      .replaceAll('\uFB04', 'ffl')
+      .replaceAll('\uFB05', 'st')
+      .replaceAll('\uFB06', 'st')
+      .replaceAll(RegExp('[\u00A0\u202F\u2009\u200A\u2007\u2008\u2002\u2003\u2004\u2005\u2006\u3000]'), ' ')
+      .replaceAll(RegExp('[\u00AD\u200B\u200C\u200D\u2060\uFEFF\u0346]'), '');
+  t = t.replaceAllMapped(RegExp(r'(^|[\s(«“"—–-])&(?=$|[\s,;.:!?)»”"])'), (m) => '${m[1]}et');
+  return t;
+}
+
+String _clean(String s) => normalizeText(s).replaceAll(RegExp(r'[ \t\r\n]+'), ' ').trim();
 
 String _cleanTitle(String s) {
   var t = _clean(s.replaceAll('\u00A0', ' ').replaceAll('\u202F', ' '));

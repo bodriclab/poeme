@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../core/grades.dart';
+
 class SocialException implements Exception {
   final String message;
   final bool offline;
@@ -22,10 +24,27 @@ String normalizeServerUrl(String raw) {
   return u;
 }
 
+class RecentPoem {
+  final String type, title, poet, day;
+  final String? rating;
+  RecentPoem.fromJson(Map<String, dynamic> j)
+      : type = j['type'] as String? ?? 'learned',
+        title = j['poem_title'] as String? ?? '',
+        poet = j['poet'] as String? ?? '',
+        rating = j['rating'] as String?,
+        day = j['day'] as String? ?? '';
+}
+
 class FriendRow {
   final String pseudo;
   final int rank, poems, known, verses, words, streak, reviewsWeek;
   final double score;
+
+  /// Gemmes et dernier poèmes : absents des serveurs 0.1.x (alors calculés depuis le score).
+  final int gems;
+  final List<RecentPoem> recent;
+  Grade get grade => gradeProgress(gems).grade;
+  GradeProgress get progress => gradeProgress(gems);
   FriendRow.fromJson(Map<String, dynamic> j)
       : pseudo = j['pseudo'] as String,
         rank = j['rank'] as int? ?? 0,
@@ -35,7 +54,22 @@ class FriendRow {
         words = j['words'] as int? ?? 0,
         streak = j['streak'] as int? ?? 0,
         reviewsWeek = j['reviews_week'] as int? ?? 0,
-        score = (j['score'] as num?)?.toDouble() ?? 0;
+        score = (j['score'] as num?)?.toDouble() ?? 0,
+        gems = (j['gems'] as num?)?.toInt() ?? ((j['score'] as num?)?.round() ?? 0),
+        recent = [for (final e in (j['recent'] as List? ?? const [])) RecentPoem.fromJson((e as Map).cast<String, dynamic>())];
+}
+
+/// Fiche détaillée d'un ami (serveur >= 0.2.0).
+class FriendDetail {
+  final FriendRow row;
+  final String? joined;
+  final int daysActive;
+  final List<RecentPoem> activity;
+  FriendDetail.fromJson(Map<String, dynamic> j)
+      : row = FriendRow.fromJson(j),
+        joined = j['joined'] as String?,
+        daysActive = (j['days_active'] as num?)?.toInt() ?? 0,
+        activity = [for (final e in (j['activity'] as List? ?? const [])) RecentPoem.fromJson((e as Map).cast<String, dynamic>())];
 }
 
 class FeedItem {
@@ -136,6 +170,16 @@ class SocialClient {
 
   Future<List<FriendRow>> leaderboard() async =>
       ((await _req('GET', '/api/leaderboard')) as List).map((e) => FriendRow.fromJson(e as Map<String, dynamic>)).toList();
+
+  /// null si le serveur est trop ancien (pas de fiche détaillée).
+  Future<FriendDetail?> friend(String pseudo) async {
+    try {
+      return FriendDetail.fromJson(await _req('GET', '/api/friends/${Uri.encodeComponent(pseudo)}') as Map<String, dynamic>);
+    } on SocialException catch (e) {
+      if (e.offline || e.unauthorized) rethrow;
+      return null;
+    }
+  }
 
   Future<List<FeedItem>> feed() async =>
       ((await _req('GET', '/api/feed', query: {'limit': '60'})) as List).map((e) => FeedItem.fromJson(e as Map<String, dynamic>)).toList();

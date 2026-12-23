@@ -10,6 +10,7 @@ import 'package:http/testing.dart';
 import 'package:poeme/main.dart';
 import 'package:poeme/core/scheduler.dart';
 import 'package:poeme/models/catalog.dart';
+import 'package:poeme/services/social.dart';
 import 'package:poeme/services/store.dart';
 import 'package:poeme/services/notifications.dart';
 import 'package:poeme/services/wikisource.dart';
@@ -80,6 +81,8 @@ Future<(AppState, FakeNotifier)> pumpApp(WidgetTester tester, {bool onboarded = 
   final notifier = FakeNotifier();
   final st = AppState(catalog: catalog, notifier: notifier, wiki: WikisourceClient(client: fakeWikisource(fail: offline)), clock: () => DateTime(2026, 12, 23, 9));
   st.settings.onboarded = onboarded;
+  st.settings.maxGrade = 0; // comme après load() d'un nouvel utilisateur
+  st.loaded = true;
   await tester.pumpWidget(ChangeNotifierProvider.value(value: st, child: const PoemeApp()));
   await tester.pumpAndSettle();
   return (st, notifier);
@@ -113,7 +116,8 @@ void main() {
       expect(find.text(l), findsWidgets, reason: l);
     }
     expect(find.byType(NavigationBar), findsOneWidget);
-    expect(find.text('points de mémoire'), findsOneWidget);
+    expect(find.text('gemmes'), findsOneWidget);
+    expect(find.text('Apprenti'), findsWidgets);
     expect(find.textContaining('Erreur d'), findsNothing);
   });
 
@@ -369,6 +373,90 @@ void main() {
     expect(find.text('1 poème'), findsOneWidget);
     expect(st.upcoming.length, 1);
     expect(find.text('À venir'), findsOneWidget);
+  });
+
+  uiTest('gemmes et grades : carte d\'accueil, annonce au passage de grade, écran Mes grades', (tester) async {
+    final (st, _) = await pumpApp(tester);
+    expect(find.text('gemmes'), findsOneWidget);
+    expect(find.text('10 gemmes avant « Récitant »'), findsOneWidget);
+    final dormeur = await st.wiki.fetchPoem('Œuvres (Rimbaud)/Poésies/Le Dormeur du Val');
+    st.addQueued(dormeur);
+    st.markLearned(dormeur.page); // 14 vers x 0,30 = 4 gemmes
+    await tester.pumpAndSettle();
+    expect(st.gems, 4);
+    expect(find.text('Nouveau grade'), findsNothing);
+    st.importKnown([ImportItem(await st.wiki.fetchPoem('Les Fleurs du mal (1868)/Le Balcon'), KnownLevel.bien)]); // + 30 x 0,84
+    await tester.pumpAndSettle();
+    expect(st.gems, 29);
+    expect(find.text('Nouveau grade'), findsOneWidget);
+    expect(find.text('Tu deviens Récitant'), findsOneWidget);
+    await tester.tap(find.text('Merci'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nouveau grade'), findsNothing);
+    await tester.tap(find.text('gemmes'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mes grades'), findsOneWidget);
+    expect(find.text('11 gemmes avant « Lettré »'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Légende'), 300, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Légende'), findsOneWidget);
+  });
+
+  uiTest('amis : classement avec gemmes et grades, fiche détaillée, ancien serveur sans détails', (tester) async {
+    final (st, _) = await pumpApp(tester);
+    final leaderboard = [
+      {'pseudo': 'Alice', 'rank': 1, 'poems_count': 4, 'known_count': 1, 'verses': 120, 'words': 900, 'score': 120.4, 'gems': 120,
+       'grade': 'Rhapsode', 'streak': 5, 'reviews_week': 6, 'recent': [{'type': 'learned', 'poem_key': 'k', 'poem_title': 'Le Lac', 'poet': 'Lamartine', 'day': '2026-12-20'}]},
+      {'pseudo': 'Moi', 'rank': 2, 'poems_count': 1, 'score': 42.0, 'streak': 1, 'reviews_week': 0}, // sans gemmes : serveur 0.1.x
+    ];
+    var detailCalls = 0;
+    final client = MockClient((req) async {
+      Object body;
+      switch (req.url.path) {
+        case '/api/leaderboard':
+          body = leaderboard;
+        case '/api/feed' || '/api/challenges':
+          body = [];
+        case '/api/me':
+          body = {'pseudo': 'Moi', 'invite_code': '123'};
+        case '/api/friends/Alice':
+          detailCalls++;
+          body = {...leaderboard[0], 'joined': '2026-12-01T10:00:00Z', 'days_active': 12,
+            'recent': [{'type': 'learned', 'poem_key': 'k', 'poem_title': 'Le Lac', 'poet': 'Lamartine', 'day': '2026-12-20'}, {'type': 'known', 'poem_key': 'j', 'poem_title': 'Le Cor', 'poet': 'Vigny', 'day': '2026-12-18'}],
+            'activity': [{'type': 'review', 'poem_title': 'Le Lac', 'poet': 'Lamartine', 'rating': 'bien', 'day': '2026-12-21'}]};
+        default:
+          return http.Response(jsonEncode({'detail': 'Introuvable'}), 404, headers: {'content-type': 'application/json'});
+      }
+      return http.Response.bytes(utf8.encode(jsonEncode(body)), 200, headers: {'content-type': 'application/json'});
+    });
+    st.settings
+      ..serverUrl = 'http://x'
+      ..token = 't'
+      ..pseudo = 'Moi';
+    st.social = SocialClient(baseUrl: 'http://x', token: 't', client: client);
+    st.refresh();
+    await tester.tap(find.text('Amis'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rhapsode'), findsOneWidget);
+    expect(find.text('120'), findsOneWidget);
+    expect(find.text('Lettré'), findsOneWidget); // 42 gemmes calculées depuis le score (serveur ancien)
+    expect(find.textContaining('Dernier : « Le Lac »'), findsOneWidget);
+
+    await tester.tap(find.text('Alice'));
+    await tester.pumpAndSettle();
+    expect(detailCalls, 1);
+    expect(find.text('Rhapsode'), findsWidgets);
+    expect(find.text('Derniers poèmes appris'), findsOneWidget);
+    expect(find.text('Le Cor'), findsOneWidget);
+    expect(find.textContaining('12 jours d'), findsOneWidget);
+    expect(find.text('Activité récente'), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+
+    // ancien serveur : pas de fiche détaillée (404) => la fiche reste affichée avec les infos du classement
+    await tester.tap(find.text('Moi (toi)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lettré'), findsWidgets);
+    expect(find.textContaining('serveur trop ancien'), findsOneWidget);
   });
 
   uiTest('erreur d\'affichage lisible', (tester) async {

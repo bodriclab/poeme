@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../core/dates.dart';
 import '../state/app_state.dart';
 import 'calendar_screen.dart';
+import 'gems.dart';
 import 'poem_screen.dart';
 import 'recite_screen.dart';
 import 'settings_screen.dart';
@@ -110,27 +111,25 @@ class _ScoreCard extends StatelessWidget {
       color: cs.primary.withValues(alpha: 0.08),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
-        onTap: () => showDialog(
-          context: context,
-          builder: (c) => AlertDialog(
-            title: const Text('Score mémoire'),
-            content: Text(
-              "Le score additionne, pour chaque poème appris ou déjà connu, son nombre de vers multiplié par sa solidité de mémorisation (de 30 % juste après l'apprentissage à 100 % quand il est bien installé ; elle baisse si une révision est en retard).\n\n"
-              "Tu as ${s.verses} vers et ${s.words} mots dans ${s.poems} poèmes ; environ ${s.weightedWords.round()} mots sont solidement mémorisés.",
-            ),
-            actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
-          ),
-        ),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GradesScreen())),
         child: Padding(
           padding: const EdgeInsets.all(18),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text('${s.score.round()}', style: t.displaySmall?.copyWith(fontWeight: FontWeight.w800, color: cs.primary, height: 1)),
+            Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+              const GemIcon(size: 30),
+              const SizedBox(width: 6),
+              Text('${st.gems}', style: t.displaySmall?.copyWith(fontWeight: FontWeight.w800, color: cs.primary, height: 1)),
               const SizedBox(width: 8),
-              Padding(padding: const EdgeInsets.only(bottom: 4), child: Text('points de mémoire', style: t.titleMedium)),
+              Text('gemmes', style: t.titleMedium),
               const Spacer(),
-              Icon(Icons.info_outline, color: cs.outline, size: 20),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                decoration: BoxDecoration(border: Border.all(color: cs.primary), borderRadius: BorderRadius.circular(20)),
+                child: Text(st.gradeProg.grade.name, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: cs.primary)),
+              ),
             ]),
+            const SizedBox(height: 12),
+            GradeBar(st.gradeProg),
             const SizedBox(height: 12),
             Row(children: [
               _Stat(icon: Icons.menu_book_outlined, text: '${s.poems} poème${s.poems > 1 ? 's' : ''}'),

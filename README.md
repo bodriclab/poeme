@@ -7,7 +7,20 @@ Application Android (Flutter) pour **apprendre par cœur les grands poèmes fran
 - Notification locale quotidienne (heure réglable) listant les poèmes à réciter.
 - Barre de recherche unique (titre, poète, recueil), 3 suggestions à la fois (grands classiques d'abord, époques variées).
 - Import des poèmes déjà connus (fragile / moyen / bien) avec révisions étalées.
-- Score global (vers × solidité de mémorisation), série quotidienne, classement et défis entre amis.
+- **Gemmes** (monnaie visuelle) : le même calcul que l'ancien « score », soit pour chaque poème appris ou déjà su, nombre de vers × solidité de mémorisation (30 % juste après l'apprentissage, 100 % quand il est bien installé ; baisse si une révision est en retard).
+- **10 grades** débloqués selon les gemmes, avec barre de progression vers le suivant, message sobre au passage de grade et écran « Mes grades » (touche la carte d'accueil) :
+
+  | Grade | Gemmes | Grade | Gemmes |
+  |---|---|---|---|
+  | Apprenti | 0 | Maître | 450 |
+  | Récitant | 10 | Grand Maître | 800 |
+  | Lettré | 40 | Poète | 1 300 |
+  | Rhapsode | 100 | Immortel | 2 000 |
+  | Aède | 220 | Légende | 3 000 |
+
+  Calibrage : un premier poème donne vite « Récitant » ; à ~20 gemmes par semaine (un poème de 20 vers bien su par semaine), « Maître » demande environ 6 mois et « Légende » plus de deux ans. Les seuils sont dans `app/lib/core/grades.dart` et `server/app/main.py` (GRADES) : à garder identiques.
+- **Amis** : classement par gemmes (ou par poèmes) avec le grade de chacun, série de jours, récitations de la semaine et dernier poème appris ; fiche détaillée par ami (gemmes, grade, progression, poèmes, série, derniers poèmes appris, activité récente), fil d'activité, défis.
+- Texte des poèmes nettoyé des glyphes anciens de Wikisource (ſ→s, ligatures, « & »→« et », espaces insécables…) ; l'orthographe d'époque est conservée. Les poèmes déjà enregistrés sont migrés au lancement.
 - Commentaire IA par poème (contexte historique + figures de style), généré côté serveur, mis en cache, marqué « Généré par IA ».
 - Fonctionne **entièrement hors ligne** pour l'apprentissage personnel. Thème papier / sombre, police à empattements.
 
@@ -31,9 +44,17 @@ docker compose logs poeme | grep "Code d'invitation"
 curl http://localhost:8000/api/health
 ```
 
-**Valeurs par défaut du formulaire serveur** : l'adresse \`http://100.69.195.23:8000\` et le code d'invitation \`123\` sont préremplis. Ce sont des valeurs propres au groupe d'amis de Cédric (constantes \`kDefaultServerUrl\` / \`kDefaultInviteCode\` dans \`app/lib/state/app_state.dart\`) : modifiables dans l'appli, à changer dans le code pour un autre groupe. Seul le pseudo est à saisir. Les saisies sont enregistrées dès la frappe et partagées entre l'onboarding, Amis et Réglages.
+**Valeurs par défaut du formulaire serveur** : l'adresse `http://100.69.195.23:8000` et le code d'invitation `123` sont préremplis. Ce sont des valeurs propres au groupe d'amis de Cédric (constantes `kDefaultServerUrl` / `kDefaultInviteCode` dans `app/lib/state/app_state.dart`) : modifiables dans l'appli, à changer dans le code pour un autre groupe. Seul le pseudo est à saisir. Les saisies sont enregistrées dès la frappe et partagées entre l'onboarding, Amis et Réglages.
 
 Puis, dans l'appli : onglet Amis → adresse du serveur (`http://<IP-Tailscale>:8000`), pseudo, code d'invitation.
+
+### API du serveur (0.2.0)
+
+Compatible avec les clients 0.1.x : les champs existants sont inchangés, des champs ont été ajoutés.
+
+- `GET /api/leaderboard` et `POST /api/sync` (réponse `me`) : en plus des champs 0.1.x, `gems`, `grade`, `grade_index`, `next_grade`, `next_grade_at` et `recent` (5 derniers poèmes appris ou ajoutés comme déjà sus : `type, poem_key, poem_title, poet, day`).
+- `GET /api/friends/{pseudo}` (nouveau) : fiche détaillée (mêmes champs + `recent` sur 10, `activity`, `days_active`, `joined`). Un client 0.2 face à un serveur 0.1.x retombe sur le score (gemmes = score arrondi, grade calculé localement).
+- L'image Docker `ghcr.io/bodriclab/poeme-server:latest` est reconstruite à chaque tag `v*` par `.github/workflows/docker.yml` : mettre le serveur à jour avec `git pull && docker compose up -d --build` (compose standard, construit depuis les sources) ou, avec le compose CasaOS qui utilise l'image publiée, `docker compose -f docker-compose.casaos.yml pull && docker compose -f docker-compose.casaos.yml up -d`.
 
 ## Publier une nouvelle version
 

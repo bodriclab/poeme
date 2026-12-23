@@ -104,4 +104,31 @@ void main() {
     const h = '<div class="mw-parser-output"><div class="poem"><p>Vers un<sup class="reference">[1]</sup><br/><span class="pagenum">12</span>Vers deux</p></div></div>';
     expect(parsePoemHtml(h, 'X/Y').lines, ['Vers un', 'Vers deux']);
   });
+
+  group('glyphes anciens', () {
+    test('normalizeText : ſ, ligatures, & isolé, espaces spéciaux, invisibles', () {
+      expect(normalizeText('eſt auſſi ſont'), 'est aussi sont');
+      expect(normalizeText('\uFB01n \uFB02euve \uFB00 o\uFB03ce \uFB05 \uFB06'), 'fin fleuve ff office st st');
+      expect(normalizeText('Pierre & Paul, & moi'), 'Pierre et Paul, et moi');
+      expect(normalizeText('AT&T'), 'AT&T'); // & collé à un mot : inchangé
+      expect(normalizeText('Dieu\u00A0!\u202FOui\u2009ici'), 'Dieu ! Oui ici');
+      expect(normalizeText('ab\u00ADc\u200Bd\uFEFFe\u0346'), 'abcde');
+      expect(normalizeText('cœur æther'), 'cœur æther'); // œ/æ conservés
+      expect(normalizeText("riuage vn pouuoit"), 'riuage vn pouuoit'); // orthographe d'époque conservée
+    });
+
+    test('Marbeuf (vraie page Wikisource) : aucun ſ, orthographe d\'époque conservée', () {
+      final raw = File('test/fixtures/marbeuf_mer.html').readAsStringSync();
+      expect(raw.contains('\u017F'), isTrue); // la source contient bien des ſ
+      final p = load('marbeuf_mer');
+      expect(p.poet, 'Pierre de Marbeuf');
+      final all = p.lines.join('\n');
+      expect(all.contains('\u017F'), isFalse);
+      expect(all.contains('\u00A0'), isFalse);
+      expect(p.lines.first, 'Et la mer et l’amour ont l’amer pour partage,');
+      expect(all, contains('riuage'));
+      expect(all, contains('pouuoit'));
+      expect(p.verses, 14);
+    });
+  });
 }
