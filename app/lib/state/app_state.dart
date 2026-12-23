@@ -491,6 +491,21 @@ class AppState extends ChangeNotifier {
     return fresh.length;
   }
 
+  /// Change le niveau d'un poème « déjà connu » : le stade et la prochaine révision sont
+  /// recalculés selon le nouveau niveau, en tenant compte des révisions déjà prévues (étalement).
+  void changeKnownLevel(String id, KnownLevel level) {
+    final p = poems[id];
+    if (p == null || p.status != PoemStatus.known) return;
+    final load = _loadExcluding({id});
+    final plan = Scheduler.planImport(items: [ImportRequest(id, level)], today: today, load: load, perDay: settings.perDay).single;
+    p.level = level;
+    p.stage = plan.stage;
+    p.nextDue = plan.nextDue;
+    p.lastGap = Scheduler.gapForStage(plan.stage);
+    _changed();
+    unawaited(syncNow());
+  }
+
   /// Convertit un poème « à apprendre » en poème « déjà connu ».
   void markKnown(String id, KnownLevel level) {
     final p = poems[id];

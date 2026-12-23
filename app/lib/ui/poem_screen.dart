@@ -96,7 +96,29 @@ class _PoemScreenState extends State<PoemScreen> {
             if (entry != null) Chip(label: Text(statusLabel(entry)), visualDensity: VisualDensity.compact),
             if (entry != null && entry.isActive && entry.nextDue != null)
               Chip(label: Text('Révision : ${nextDueLabel(entry, st.today)}'), visualDensity: VisualDensity.compact),
+            if (entry != null && entry.status == PoemStatus.known && entry.level != null)
+              Chip(label: Text('Niveau : ${entry.level!.label.toLowerCase()}'), visualDensity: VisualDensity.compact),
           ]),
+          if (entry != null && entry.status == PoemStatus.known)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                icon: const Icon(Icons.tune),
+                label: const Text('Changer le niveau'),
+                onPressed: () async {
+                  final lvl = await pickKnownLevel(context, title: 'À quel point le connais-tu maintenant ?');
+                  if (lvl == null) return;
+                  st.changeKnownLevel(entry.id, lvl);
+                  if (context.mounted) {
+                    final p = st.poem(entry.id);
+                    final due = p?.nextDue;
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content: Text('Niveau : ${lvl.label.toLowerCase()}${due == null ? '' : ' · prochaine révision : ${nextDueLabel(p!, st.today)}'}'),
+                    ));
+                  }
+                },
+              ),
+            ),
           if (entry != null && entry.isActive) ...[
             const SizedBox(height: 10),
             Row(children: [

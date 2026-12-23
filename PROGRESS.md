@@ -17,3 +17,4 @@
 - [x] v0.2.0 : gemmes + 10 grades, fiches amis, serveur 0.2.0, nettoyage des glyphes anciens (ſ…)
 - [x] v0.2.1 : bouton « J'ai appris » dans la carte du poème ; orthographe moderne des poèmes anciens (original consultable, réglage)
 - [x] v0.3.0 : interface d'administration (liste/suppression des comptes) ; poèmes des amis avec statut ; suggestions de poèmes entre amis ; indication « un ami apprend ce poème » dans les suggestions
+- [x] v0.3.0 : changement de niveau d un poème déjà connu depuis sa fiche ; texte d import reformulé

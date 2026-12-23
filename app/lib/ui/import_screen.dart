@@ -31,7 +31,7 @@ class _ImportScreenState extends State<ImportScreen> {
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-          child: Text("Cherche tes poèmes (titre, poète, recueil) et coche tous ceux que tu sais déjà. Tu diras ensuite à quel point tu les connais.", style: Theme.of(context).textTheme.bodyLarge),
+          child: Text("Cherche tes poèmes (titre, poète, recueil) et coche tous ceux que tu sais déjà. Sur l'écran suivant, tu indiqueras à quel point tu connais chacun. Tu pourras aussi changer ce niveau plus tard depuis la fiche du poème.", style: Theme.of(context).textTheme.bodyLarge),
         ),
         Expanded(child: SearchBrowse(picker: picker)),
       ]),

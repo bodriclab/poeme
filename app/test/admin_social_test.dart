@@ -157,8 +157,10 @@ void main() {
     expect(find.byTooltip('Supprimer Cédric'), findsNothing);
     expect(find.byTooltip('Supprimer Pierre'), findsOneWidget);
     await saveShot(tester, 'admin');
-    Directory('/workspace/poeme-captures').createSync(recursive: true);
-    File('test/goldens/admin.png').copySync('/workspace/poeme-captures/admin.png');
+    // copie de confort vers le dossier de captures local (absent en CI)
+    if (Directory('/workspace/poeme-captures').existsSync()) {
+      File('test/goldens/admin.png').copySync('/workspace/poeme-captures/admin.png');
+    }
 
     // annuler
     await tester.tap(find.byTooltip('Supprimer Pierre'));
