@@ -13,6 +13,8 @@ services:
       # Facultatif : commentaires générés par l'IA (sans clé, l'appli fonctionne sans commentaire)
       GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
       MAX_USERS: "${MAX_USERS:-10}"
+      # Pseudo du compte administrateur (peut lister et supprimer les comptes dans l'appli)
+      ADMIN_PSEUDO: "${ADMIN_PSEUDO:-Cédric}"
     volumes:
       - poeme-data:/data
 

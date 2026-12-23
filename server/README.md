@@ -26,6 +26,7 @@ Les amis se connectent via Tailscale : `tailscale ip -4` donne l'adresse ; dans 
 | `GEMINI_API_KEY` | Clé Gemini pour les commentaires IA. Absente → l'appli affiche « commentaire indisponible », rien ne casse |
 | `GEMINI_MODEL` | Modèle à essayer en premier (facultatif). Sinon `gemini-flash-latest`, `gemini-flash-lite-latest`, etc. ; en dernier recours le serveur interroge ListModels |
 | `MAX_USERS` | Nombre maximum de comptes (10) |
+| `ADMIN_PSEUDO` | Pseudo du compte administrateur (défaut `Cédric`, sans tenir compte de la casse). Ce compte voit « Administration » dans les réglages de l'appli et peut supprimer des comptes abandonnés |
 | `TZ` | Fuseau pour la série quotidienne (Europe/Paris) |
 
 ## Sans Docker
@@ -38,3 +39,16 @@ INVITE_CODE=monCode GEMINI_API_KEY=... POEME_DB=./poeme.db uvicorn app.main:app 
 ## Tests
 
 `python -m pytest -q` (9 tests) ; `tests/e2e_curl.sh` exerce l'API avec curl sur un serveur lancé.
+
+## Administration
+
+Le compte dont le pseudo est `ADMIN_PSEUDO` (par défaut `Cédric`) est administrateur. Dans l'appli (v0.3.0+), **Réglages → Administration** liste les comptes (date de création, dernière activité, poèmes, score) et permet d'en supprimer. Supprimer un compte efface aussi ses événements et les défis où il apparaît ; l'administrateur ne peut pas se supprimer lui-même. Il n'y a **pas** de récupération de compte par mot de passe : un ami qui a perdu son compte peut en créer un nouveau une fois l'ancien supprimé (son pseudo redevient libre), mais sa progression sur le serveur de l'ancien compte est perdue.
+
+API : `GET /api/me` renvoie `is_admin` ; `GET /api/admin/users` et `DELETE /api/admin/users/{pseudo}` (jeton de l'administrateur, 403 sinon).
+
+## Poèmes des amis et suggestions de poèmes (v0.3.0)
+
+- L'appli v0.3.0 envoie à chaque synchro la liste de ses poèmes avec leur statut (`poems` dans `POST /api/sync`). `GET /api/friends/{pseudo}` renvoie `poems` et `poems_shared` (false si l'ami a une ancienne appli : seuls les poèmes appris ou déjà connus, tirés des événements, sont connus).
+- `GET /api/poems/friends` : poèmes des autres utilisateurs avec leur statut (pour les suggestions).
+- Suggestions de poèmes : `POST /api/poem-suggestions` (`to`, `poem_key`, `poem_title`, `poet`, `collection`), `GET /api/poem-suggestions` (`received`, `sent`), `POST /api/poem-suggestions/{id}/accept|decline`. Pas de notification push : l'ami voit la suggestion à la prochaine synchronisation.
+- Les anciennes applis continuent de fonctionner : les nouveaux champs sont facultatifs.

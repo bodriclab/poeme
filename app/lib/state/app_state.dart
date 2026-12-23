@@ -107,6 +107,14 @@ class AppState extends ChangeNotifier {
   String? syncError;
   DateTime? lastSync;
   UpdateInfo? availableUpdate;
+
+  // ---- v0.3 : administration, poèmes des amis, suggestions de poèmes
+  /// null = inconnu ou serveur trop ancien (pas de champ is_admin).
+  bool? isAdmin;
+  List<FriendPoemState> friendsPoems = [];
+  List<PoemSuggestion> suggestionsReceived = [];
+  List<PoemSuggestion> suggestionsSent = [];
+  bool _socialExtrasLoading = false;
   late final SuggestionPicker _picker;
 
   /// Champs du formulaire serveur, UNIQUES et partagés par l'onboarding, Amis et Réglages.
@@ -542,7 +550,9 @@ class AppState extends ChangeNotifier {
         suggestionCards = cards;
       }
       if (suggestionCards.length < 3) {
-        final extra = await _picker.pick3(wiki, excluded: {..._excluded, ...suggestionCards.map((c) => c.page)}, count: 3 - suggestionCards.length);
+        if (social != null && friendsPoems.isEmpty) await refreshSocialExtras();
+        final preferred = friendsPoems.map((f) => f.key).toSet();
+        final extra = await _picker.pick3(wiki, excluded: {..._excluded, ...suggestionCards.map((c) => c.page)}, count: 3 - suggestionCards.length, preferred: preferred);
         suggestionCards = [...suggestionCards, ...extra];
       }
       currentSuggestions = suggestionCards.map((c) => c.page).toList();
@@ -606,6 +616,119 @@ class AppState extends ChangeNotifier {
     };
   }
 
+  /// Liste des poèmes de l'utilisateur avec leur statut, envoyée au serveur (v0.3).
+  List<Map<String, dynamic>> poemsStateJson() => [
+        for (final p in poems.values)
+          {
+            'poem_key': p.id,
+            'title': p.title,
+            'poet': p.poet,
+            'collection': p.collection,
+            'status': switch (p.status) { PoemStatus.queued => 'queued', PoemStatus.learned => 'learned', PoemStatus.known => 'known' },
+          }
+      ];
+
+  /// Récupère le rôle admin, les poèmes des amis et les suggestions de poèmes. Silencieux si le serveur est ancien.
+  Future<void> refreshSocialExtras() async {
+    final s = social;
+    if (s == null || _socialExtrasLoading) return;
+    _socialExtrasLoading = true;
+    try {
+      try {
+        final me = await s.me();
+        isAdmin = me['is_admin'] is bool ? me['is_admin'] as bool : null;
+      } on SocialException {
+        // serveur injoignable : on garde l'état précédent
+      }
+      try {
+        final fp = await s.friendsPoems();
+        friendsPoems = fp ?? [];
+      } on SocialException {
+        // idem
+      }
+      try {
+        final ps = await s.poemSuggestions();
+        suggestionsReceived = ps?.$1 ?? [];
+        suggestionsSent = ps?.$2 ?? [];
+      } on SocialException {
+        // idem
+      }
+    } finally {
+      _socialExtrasLoading = false;
+      notifyListeners();
+    }
+  }
+
+  List<PoemSuggestion> get pendingSuggestions => suggestionsReceived.where((x) => x.pending).toList();
+
+  /// Amis (autres que moi) qui apprennent ou ont appris ce poème.
+  List<FriendPoemState> friendsForPoem(String poemKey) => friendsPoems.where((f) => f.key == poemKey).toList();
+
+  /// Phrase du type « Pierre est en train d'apprendre ce poème ».
+  static String friendsPoemSentence(List<FriendPoemState> list) {
+    if (list.isEmpty) return '';
+    String one(FriendPoemState f) => switch (f.status) {
+          'queued' => "${f.pseudo} est en train d'apprendre ce poème",
+          'known' => "${f.pseudo} connaît déjà ce poème",
+          _ => "${f.pseudo} a appris ce poème",
+        };
+    if (list.length == 1) return one(list.first);
+    final learning = list.where((f) => f.status == 'queued').map((f) => f.pseudo).toList();
+    final learned = list.where((f) => f.status != 'queued').map((f) => f.pseudo).toList();
+    String names(List<String> n) => n.length <= 1 ? n.join() : "${n.sublist(0, n.length - 1).join(', ')} et ${n.last}";
+    final parts = <String>[];
+    if (learning.isNotEmpty) {
+      parts.add(learning.length == 1 ? "${learning.first} est en train d'apprendre ce poème" : "${names(learning)} sont en train d'apprendre ce poème");
+    }
+    if (learned.isNotEmpty) {
+      parts.add(learned.length == 1 ? "${learned.first} l'a appris ou le connaît" : "${names(learned)} l'ont appris ou le connaissent");
+    }
+    return parts.join(' · ');
+  }
+
+  /// Propose un poème à un ami. Renvoie un message à afficher.
+  Future<String> suggestPoemTo(String to, {required String poemKey, required String title, String poet = '', String collection = ''}) async {
+    final s = social;
+    if (s == null) return "Connecte-toi au serveur d'amis pour suggérer un poème.";
+    try {
+      final r = await s.suggestPoem(to: to, poemKey: poemKey, title: title, poet: poet, collection: collection);
+      unawaited(refreshSocialExtras());
+      return r.duplicate ? "$to a déjà reçu cette suggestion." : "Poème suggéré à $to.";
+    } on SocialException catch (e) {
+      if (e.status == 404 && e.message.startsWith('Erreur serveur')) return "Le serveur doit être mis à jour (version 0.3.0) pour suggérer un poème.";
+      return e.message;
+    }
+  }
+
+  /// Répond à une suggestion reçue. Si acceptée, le poème est ajouté à « à apprendre ».
+  Future<String> answerSuggestion(PoemSuggestion sg, bool accept) async {
+    final s = social;
+    if (s == null) return 'Non connecté au serveur.';
+    try {
+      await s.answerPoemSuggestion(sg.id, accept);
+    } on SocialException catch (e) {
+      return e.message;
+    }
+    suggestionsReceived = [for (final x in suggestionsReceived) x];
+    String msg = accept ? '' : 'Suggestion refusée.';
+    if (accept) {
+      if (poems.containsKey(sg.poemKey)) {
+        msg = "« ${sg.poemTitle} » est déjà dans ta liste.";
+      } else {
+        try {
+          final parsed = await wiki.fetchPoem(sg.poemKey);
+          addQueued(parsed);
+          msg = "« ${sg.poemTitle} » ajouté à tes poèmes à apprendre.";
+        } on WikisourceException catch (e) {
+          msg = "Suggestion acceptée, mais le poème n'a pas pu être téléchargé (${e.message}). Ajoute-le par la recherche.";
+        }
+      }
+    }
+    unawaited(refreshSocialExtras());
+    unawaited(syncNow());
+    return msg;
+  }
+
   Future<bool> syncNow() async {
     final s = social;
     if (s == null || syncing) return false;
@@ -615,11 +738,22 @@ class AppState extends ChangeNotifier {
     try {
       for (var i = 0; i < sent.length || i == 0; i += 400) {
         final chunk = sent.skip(i).take(400).toList();
-        await s.sync(statsJson(), chunk);
+        if (i == 0) {
+          try {
+            await s.sync(statsJson(), chunk, poems: poemsStateJson());
+          } on SocialException catch (e) {
+            // serveur ancien qui refuserait le champ : on renvoie sans
+            if (e.status != 422) rethrow;
+            await s.sync(statsJson(), chunk);
+          }
+        } else {
+          await s.sync(statsJson(), chunk);
+        }
         pendingEvents.removeWhere((e) => chunk.contains(e));
         if (sent.isEmpty) break;
       }
       lastSync = clock();
+      unawaited(refreshSocialExtras());
       for (final p in poems.values.where((p) => p.comment == null).take(5)) {
         await fetchComment(p);
       }
@@ -660,6 +794,10 @@ class AppState extends ChangeNotifier {
   Future<void> disconnect() async {
     social?.dispose();
     social = null;
+    isAdmin = null;
+    friendsPoems = [];
+    suggestionsReceived = [];
+    suggestionsSent = [];
     settings
       ..serverUrl = null
       ..token = null

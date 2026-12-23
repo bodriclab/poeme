@@ -109,6 +109,7 @@ class _ConnectedState extends State<_Connected> {
           ),
           if (loading && board == null) const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator())),
           if (tab == 'board') ..._board(context, st),
+          if (tab == 'feed') ..._suggestions(context),
           if (tab == 'feed') ..._feed(context),
           if (tab == 'challenges') ..._challenges(context),
         ]),
@@ -178,6 +179,69 @@ class _ConnectedState extends State<_Connected> {
           );
         },
       ),
+    ];
+  }
+
+  List<Widget> _suggestions(BuildContext context) {
+    final st = context.watch<AppState>();
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    final received = st.suggestionsReceived;
+    final sent = st.suggestionsSent;
+    if (received.isEmpty && sent.isEmpty) return [];
+    String statusFr(String x) => switch (x) { 'accepted' => 'acceptée', 'declined' => 'refusée', _ => 'en attente' };
+    return [
+      const SizedBox(height: 8),
+      const SectionHeader('Suggestions de poèmes'),
+      for (final sg in received)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text.rich(TextSpan(children: [
+                  TextSpan(text: sg.from, style: const TextStyle(fontWeight: FontWeight.w800)),
+                  TextSpan(text: " te suggère « ${sg.poemTitle} »"),
+                ])),
+                if (sg.poet.isNotEmpty) Text(sg.poet, style: t.bodyMedium?.copyWith(color: cs.secondary, fontStyle: FontStyle.italic)),
+                if (sg.pending)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Row(children: [
+                      FilledButton(
+                        onPressed: () async {
+                          final msg = await st.answerSuggestion(sg, true);
+                          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+                        },
+                        child: const Text('Accepter'),
+                      ),
+                      const SizedBox(width: 10),
+                      OutlinedButton(
+                        onPressed: () async {
+                          final msg = await st.answerSuggestion(sg, false);
+                          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+                        },
+                        child: const Text('Refuser'),
+                      ),
+                    ]),
+                  )
+                else
+                  Padding(padding: const EdgeInsets.only(top: 4), child: Text('Suggestion ${statusFr(sg.status)}', style: t.bodyMedium?.copyWith(color: cs.secondary))),
+              ]),
+            ),
+          ),
+        ),
+      for (final sg in sent)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: ListTile(
+            dense: true,
+            leading: Icon(Icons.send_outlined, color: cs.secondary),
+            title: Text("Tu as suggéré « ${sg.poemTitle} » à ${sg.to}"),
+            subtitle: Text('Suggestion ${statusFr(sg.status)}'),
+          ),
+        ),
     ];
   }
 

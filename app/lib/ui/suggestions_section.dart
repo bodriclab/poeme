@@ -67,7 +67,8 @@ class SuggestionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
-    final st = context.read<AppState>();
+    final st = context.watch<AppState>();
+    final friends = st.friendsForPoem(poem.page);
     return Card(
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -80,6 +81,15 @@ class SuggestionCard extends StatelessWidget {
             Text(poem.poet, style: t.titleSmall?.copyWith(color: cs.primary, fontWeight: FontWeight.w700)),
             if (poem.collection.isNotEmpty) Text(poem.collection, style: t.bodyMedium?.copyWith(color: cs.secondary, fontStyle: FontStyle.italic)),
             const SizedBox(height: 8),
+            if (friends.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(Icons.group_outlined, size: 18, color: cs.primary),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(AppState.friendsPoemSentence(friends), style: t.bodyMedium?.copyWith(color: cs.primary, fontStyle: FontStyle.italic))),
+                ]),
+              ),
             Text('« ${poem.firstLine} »', style: t.bodyMedium, maxLines: 2, overflow: TextOverflow.ellipsis),
             const SizedBox(height: 12),
             Row(children: [

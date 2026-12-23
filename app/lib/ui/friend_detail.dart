@@ -5,6 +5,7 @@ import '../core/dates.dart';
 import '../services/social.dart';
 import '../state/app_state.dart';
 import 'friends_screen.dart' show RatingLabel;
+import 'suggest_poem.dart';
 import 'gems.dart';
 
 /// Fiche d'un ami : gemmes, grade, progression, poèmes, série, derniers poèmes appris.
@@ -109,6 +110,44 @@ class _FriendDetailScreenState extends State<FriendDetailScreen> {
               TextButton(onPressed: _load, child: const Text('Réessayer')),
             ]),
           ),
+        if (context.watch<AppState>().social != null && !me)
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.send_outlined),
+              label: Text('Suggérer un poème à ${r.pseudo}'),
+              onPressed: () => suggestPoemFromFriend(context, r.pseudo),
+            ),
+          ),
+        if (detail != null && detail!.poems != null) ...[
+          const SectionHeader('Ses poèmes'),
+          if (!detail!.poemsShared)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                detail!.poems!.isEmpty
+                    ? "${r.pseudo} utilise une ancienne version de l'appli : la liste de ses poèmes (dont ceux « à apprendre ») n'est pas encore partagée."
+                    : "${r.pseudo} utilise une ancienne version de l'appli : seuls les poèmes appris ou déjà connus sont connus du serveur, pas ceux « à apprendre ».",
+                style: t.bodyLarge?.copyWith(color: cs.secondary, fontStyle: FontStyle.italic),
+              ),
+            )
+          else if (detail!.poems!.isEmpty)
+            Text("Aucun poème dans sa liste pour l'instant.", style: t.bodyLarge),
+          for (final x in detail!.poems!)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Card(
+                child: ListTile(
+                  leading: Icon(
+                    x.status == 'queued' ? Icons.hourglass_top : x.status == 'known' ? Icons.bookmark_added_outlined : Icons.auto_stories,
+                    color: cs.primary,
+                  ),
+                  title: Text(x.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text([if (x.poet.isNotEmpty) x.poet, poemStatusLabel(x.status)].join(' · ')),
+                ),
+              ),
+            ),
+        ],
         const SectionHeader('Derniers poèmes appris'),
         if (recent.isEmpty && !loading) Text("Aucun poème pour l'instant (ou serveur trop ancien pour les détails).", style: t.bodyLarge),
         for (final x in recent)

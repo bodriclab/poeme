@@ -8,6 +8,7 @@ import '../models/poem.dart';
 import '../services/poem_parser.dart';
 import '../state/app_state.dart';
 import 'recite_screen.dart';
+import 'suggest_poem.dart';
 import 'widgets.dart';
 
 /// Fiche d'un poème : soit un poème de la liste ([id]), soit un aperçu Wikisource ([preview]).
@@ -44,7 +45,7 @@ class _PoemScreenState extends State<PoemScreen> {
         actions: [
           IconButton(tooltip: 'Texte plus petit', icon: const Icon(Icons.text_decrease), onPressed: () => setState(() => size = (size - 2).clamp(15, 32))),
           IconButton(tooltip: 'Texte plus grand', icon: const Icon(Icons.text_increase), onPressed: () => setState(() => size = (size + 2).clamp(15, 32))),
-          if (entry != null || hasOriginal)
+          if (entry != null || hasOriginal || st.social != null)
             PopupMenuButton<String>(
               onSelected: (v) async {
                 if (v == 'remove') {
@@ -65,6 +66,8 @@ class _PoemScreenState extends State<PoemScreen> {
                   }
                 } else if (v == 'original') {
                   setState(() => showOriginal = !showOriginal);
+                } else if (v == 'suggest') {
+                  await suggestPoemToFriend(context, poemKey: pid, title: title, poet: poet, collection: collection);
                 } else if (v == 'source') {
                   await Clipboard.setData(ClipboardData(text: entry!.sourceUrl));
                   if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Lien Wikisource copié')));
@@ -73,6 +76,7 @@ class _PoemScreenState extends State<PoemScreen> {
               itemBuilder: (_) => [
                 if (hasOriginal && st.settings.modernSpelling)
                   PopupMenuItem(value: 'original', child: Text(showOriginal ? 'Voir l’orthographe moderne' : 'Voir l’orthographe d’origine')),
+                if (st.social != null) const PopupMenuItem(value: 'suggest', child: Text('Suggérer à un ami')),
                 if (entry != null) const PopupMenuItem(value: 'source', child: Text('Copier le lien Wikisource')),
                 if (entry != null) const PopupMenuItem(value: 'remove', child: Text('Retirer de ma liste')),
               ],

@@ -13,6 +13,7 @@ services:
       INVITE_CODE: "choisis-un-code"
       GEMINI_API_KEY: ""
       MAX_USERS: "10"
+      ADMIN_PSEUDO: "Cédric"
     volumes:
       - type: bind
         source: /DATA/AppData/poeme/data
@@ -31,6 +32,10 @@ services:
           description:
             fr_fr: "Nombre maximum de comptes"
             en_us: "Maximum number of accounts"
+        - container: ADMIN_PSEUDO
+          description:
+            fr_fr: "Pseudo du compte administrateur, qui peut voir et supprimer les comptes dans l'appli (Cédric par défaut)"
+            en_us: "Pseudo of the admin account, which can view and delete accounts in the app (Cédric by default)"
       ports:
         - container: "8000"
           description:

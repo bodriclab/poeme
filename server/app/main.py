@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 from . import ai
 from .db import connect, init_db
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 log = logging.getLogger("poeme")
 TZ = ZoneInfo(os.environ.get("TZ", "Europe/Paris"))
 MAX_USERS = int(os.environ.get("MAX_USERS", "10"))
@@ -63,6 +63,21 @@ def current_user(authorization: Optional[str] = Header(default=None)):
     return dict(row)
 
 
+def admin_pseudo() -> str:
+    return (os.environ.get("ADMIN_PSEUDO") or "Cédric").strip()
+
+
+def is_admin(pseudo: str) -> bool:
+    """Le compte administrateur est celui dont le pseudo est ADMIN_PSEUDO (sans tenir compte de la casse)."""
+    return pseudo.strip().casefold() == admin_pseudo().casefold()
+
+
+def admin_user(user=Depends(current_user)):
+    if not is_admin(user["pseudo"]):
+        raise HTTPException(403, "Réservé à l'administrateur")
+    return user
+
+
 def invite_code() -> str:
     with connect() as c:
         return c.execute("SELECT value FROM settings WHERE key='invite_code'").fetchone()["value"]
@@ -96,6 +111,29 @@ class EventIn(BaseModel):
 class SyncIn(BaseModel):
     stats: Optional[Stats] = None
     events: list[EventIn] = Field(default_factory=list, max_length=500)
+
+
+class PoemStateIn(BaseModel):
+    poem_key: str = Field(min_length=1, max_length=300)
+    title: str = Field(default="", max_length=300)
+    poet: str = Field(default="", max_length=200)
+    collection: str = Field(default="", max_length=200)
+    status: Literal["queued", "learned", "known"]
+
+
+class SyncIn(BaseModel):
+    stats: Optional[Stats] = None
+    events: list[EventIn] = Field(default_factory=list, max_length=500)
+    # v0.3 : liste complète des poèmes de l'utilisateur avec leur statut (absente des anciennes applis)
+    poems: Optional[list[PoemStateIn]] = Field(default=None, max_length=5000)
+
+
+class SuggestIn(BaseModel):
+    to: str
+    poem_key: str = Field(min_length=1, max_length=300)
+    poem_title: str = Field(min_length=1, max_length=300)
+    poet: str = Field(default="", max_length=200)
+    collection: str = Field(default="", max_length=200)
 
 
 class ChallengeIn(BaseModel):
@@ -210,7 +248,7 @@ def register(body: RegisterIn):
 @app.get("/api/me")
 def me(user=Depends(current_user)):
     with connect() as c:
-        return {**public_user(c, user), "invite_code": invite_code()}
+        return {**public_user(c, user), "invite_code": invite_code(), "is_admin": is_admin(user["pseudo"])}
 
 
 @app.post("/api/sync")
@@ -228,6 +266,15 @@ def sync(body: SyncIn, user=Depends(current_user)):
                 (user["id"], e.client_id, e.type, e.poem_key, e.poem_title, e.poet, e.rating, e.day, now_iso()),
             )
             accepted += cur.rowcount
+        if body.poems is not None:
+            c.execute("DELETE FROM user_poems WHERE user_id=?", (user["id"],))
+            ts = now_iso()
+            for p in body.poems:
+                c.execute(
+                    "INSERT OR REPLACE INTO user_poems(user_id,poem_key,title,poet,collection,status,updated_at) VALUES(?,?,?,?,?,?,?)",
+                    (user["id"], p.poem_key, p.title or p.poem_key, p.poet, p.collection, p.status, ts),
+                )
+            c.execute("INSERT OR REPLACE INTO poem_shares(user_id,updated_at) VALUES(?,?)", (user["id"], ts))
         if body.stats:
             s = body.stats
             c.execute(
@@ -264,6 +311,26 @@ def friend_detail(pseudo: str, user=Depends(current_user)):
         out["activity"] = [dict(r) for r in c.execute(
             "SELECT type, poem_title, poet, rating, day FROM events WHERE user_id=? AND type IN ('learned','review','known')"
             " ORDER BY id DESC LIMIT 15", (u["id"],)).fetchall()]
+        shared = c.execute("SELECT updated_at FROM poem_shares WHERE user_id=?", (u["id"],)).fetchone()
+        if shared:
+            out["poems_shared"] = True
+            out["poems_updated_at"] = shared["updated_at"]
+            out["poems"] = [dict(r) for r in c.execute(
+                "SELECT poem_key, title AS poem_title, poet, collection, status, updated_at FROM user_poems WHERE user_id=?"
+                " ORDER BY CASE status WHEN 'queued' THEN 0 WHEN 'learned' THEN 1 ELSE 2 END, title COLLATE NOCASE",
+                (u["id"],)).fetchall()]
+        else:
+            # ancienne appli : on ne connaît que les poèmes appris / déjà connus, via les événements
+            out["poems_shared"] = False
+            out["poems_updated_at"] = None
+            rows = c.execute(
+                "SELECT poem_key, poem_title, poet, type, day FROM events WHERE user_id=? AND type IN ('learned','known') ORDER BY id",
+                (u["id"],)).fetchall()
+            seen = {}
+            for r in rows:
+                seen[r["poem_key"]] = {"poem_key": r["poem_key"], "poem_title": r["poem_title"], "poet": r["poet"],
+                                       "collection": "", "status": r["type"], "updated_at": None}
+            out["poems"] = sorted(seen.values(), key=lambda x: (x["status"] != "learned", x["poem_title"].lower()))
         out["days_active"] = c.execute(
             "SELECT COUNT(DISTINCT day) n FROM events WHERE user_id=?", (u["id"],)).fetchone()["n"]
         return out
@@ -395,6 +462,157 @@ def accept(cid: int, user=Depends(current_user)):
 @app.post("/api/challenges/{cid}/decline")
 def decline(cid: int, user=Depends(current_user)):
     return _answer(cid, user, False)
+
+
+# ---------------------------------------------------------------- administration
+
+def _last_activity(c, u: dict) -> Optional[str]:
+    """Dernière trace d'activité : dernier événement reçu ou dernière synchro des stats."""
+    ev = c.execute("SELECT MAX(created_at) m FROM events WHERE user_id=?", (u["id"],)).fetchone()["m"]
+    cands = [x for x in (ev, u["stats_updated_at"]) if x]
+    return max(cands) if cands else None
+
+
+@app.get("/api/admin/users")
+def admin_list_users(admin=Depends(admin_user)):
+    with connect() as c:
+        users = [dict(r) for r in c.execute("SELECT * FROM users ORDER BY id").fetchall()]
+        out = []
+        for u in users:
+            out.append({
+                "pseudo": u["pseudo"],
+                "created_at": u["created_at"],
+                "last_activity": _last_activity(c, u),
+                "poems_count": u["poems_count"],
+                "known_count": u["known_count"],
+                "score": round(u["score"], 1),
+                "gems": int(round(u["score"])),
+                "events_count": c.execute("SELECT COUNT(*) n FROM events WHERE user_id=?", (u["id"],)).fetchone()["n"],
+                "is_admin": is_admin(u["pseudo"]),
+            })
+    return out
+
+
+@app.delete("/api/admin/users/{pseudo}")
+def admin_delete_user(pseudo: str, admin=Depends(admin_user)):
+    """Supprime un compte et ses données liées (événements, défis envoyés ou reçus)."""
+    with connect() as c:
+        row = c.execute("SELECT * FROM users WHERE pseudo=?", (pseudo.strip(),)).fetchone()
+        if not row:  # NOCASE de SQLite ne gère que l'ASCII : comparaison Unicode en Python
+            key = pseudo.strip().casefold()
+            row = next((r for r in c.execute("SELECT * FROM users").fetchall() if r["pseudo"].casefold() == key), None)
+        if not row:
+            raise HTTPException(404, "Compte introuvable")
+        u = dict(row)
+        if u["id"] == admin["id"] or is_admin(u["pseudo"]):
+            raise HTTPException(400, "L'administrateur ne peut pas supprimer son propre compte")
+        ev = c.execute("DELETE FROM events WHERE user_id=?", (u["id"],)).rowcount
+        ch = c.execute("DELETE FROM challenges WHERE from_user=? OR to_user=?", (u["id"], u["id"])).rowcount
+        c.execute("DELETE FROM user_poems WHERE user_id=?", (u["id"],))
+        c.execute("DELETE FROM poem_shares WHERE user_id=?", (u["id"],))
+        c.execute("DELETE FROM poem_suggestions WHERE from_user=? OR to_user=?", (u["id"], u["id"]))
+        c.execute("DELETE FROM users WHERE id=?", (u["id"],))
+    log.warning("Compte supprimé par l'administrateur : %s", u["pseudo"])
+    return {"ok": True, "deleted": u["pseudo"], "events_deleted": ev, "challenges_deleted": ch}
+
+
+# ---------------------------------------------------------------- poèmes des amis et suggestions de poèmes
+
+@app.get("/api/poems/friends")
+def friends_poems(user=Depends(current_user)):
+    """Poèmes des autres utilisateurs (statut), pour signaler dans les suggestions qu'un ami apprend un poème."""
+    with connect() as c:
+        names = {r["id"]: r["pseudo"] for r in c.execute("SELECT id,pseudo FROM users").fetchall()}
+        shared = {r["user_id"] for r in c.execute("SELECT user_id FROM poem_shares").fetchall()}
+        out = []
+        seen = set()
+        for r in c.execute("SELECT user_id, poem_key, title, poet, status FROM user_poems").fetchall():
+            if r["user_id"] == user["id"] or r["user_id"] not in names:
+                continue
+            seen.add((r["user_id"], r["poem_key"]))
+            out.append({"pseudo": names[r["user_id"]], "poem_key": r["poem_key"], "poem_title": r["title"],
+                        "poet": r["poet"], "status": r["status"]})
+        # amis avec une ancienne appli : seulement ce que disent les événements (appris / déjà connu)
+        for r in c.execute(
+            "SELECT user_id, poem_key, poem_title, poet, type FROM events WHERE type IN ('learned','known') ORDER BY id"
+        ).fetchall():
+            uid = r["user_id"]
+            if uid == user["id"] or uid in shared or uid not in names or (uid, r["poem_key"]) in seen:
+                continue
+            seen.add((uid, r["poem_key"]))
+            out.append({"pseudo": names[uid], "poem_key": r["poem_key"], "poem_title": r["poem_title"],
+                        "poet": r["poet"], "status": r["type"]})
+    return out
+
+
+def suggestion_view(c, r, names) -> dict:
+    return {"id": r["id"], "from": names.get(r["from_user"]), "to": names.get(r["to_user"]),
+            "poem_key": r["poem_key"], "poem_title": r["poem_title"], "poet": r["poet"], "collection": r["collection"],
+            "status": r["status"], "created_at": r["created_at"], "answered_at": r["answered_at"]}
+
+
+@app.post("/api/poem-suggestions")
+def suggest_poem(body: SuggestIn, user=Depends(current_user)):
+    with connect() as c:
+        to = c.execute("SELECT * FROM users WHERE pseudo=?", (body.to.strip(),)).fetchone()
+        if not to:
+            raise HTTPException(404, "Ami introuvable")
+        if to["id"] == user["id"]:
+            raise HTTPException(422, "Tu ne peux pas te suggérer un poème à toi-même")
+        dup = c.execute(
+            "SELECT id FROM poem_suggestions WHERE from_user=? AND to_user=? AND poem_key=? AND status='pending'",
+            (user["id"], to["id"], body.poem_key)).fetchone()
+        names = {r["id"]: r["pseudo"] for r in c.execute("SELECT id,pseudo FROM users").fetchall()}
+        if dup:
+            r = c.execute("SELECT * FROM poem_suggestions WHERE id=?", (dup["id"],)).fetchone()
+            return {**suggestion_view(c, r, names), "duplicate": True}
+        cur = c.execute(
+            "INSERT INTO poem_suggestions(from_user,to_user,poem_key,poem_title,poet,collection,status,created_at)"
+            " VALUES(?,?,?,?,?,?,'pending',?)",
+            (user["id"], to["id"], body.poem_key, body.poem_title, body.poet, body.collection, now_iso()))
+        r = c.execute("SELECT * FROM poem_suggestions WHERE id=?", (cur.lastrowid,)).fetchone()
+        return {**suggestion_view(c, r, names), "duplicate": False}
+
+
+@app.get("/api/poem-suggestions")
+def list_poem_suggestions(user=Depends(current_user)):
+    """Suggestions reçues et envoyées par l'utilisateur (les plus récentes d'abord)."""
+    with connect() as c:
+        names = {r["id"]: r["pseudo"] for r in c.execute("SELECT id,pseudo FROM users").fetchall()}
+        rows = c.execute(
+            "SELECT * FROM poem_suggestions WHERE from_user=? OR to_user=? ORDER BY id DESC LIMIT 200",
+            (user["id"], user["id"])).fetchall()
+        items = [suggestion_view(c, r, names) for r in rows]
+    return {
+        "received": [x for x, r in zip(items, rows) if r["to_user"] == user["id"]],
+        "sent": [x for x, r in zip(items, rows) if r["from_user"] == user["id"]],
+    }
+
+
+def _answer_suggestion(sid: int, user, accept: bool) -> dict:
+    with connect() as c:
+        r = c.execute("SELECT * FROM poem_suggestions WHERE id=?", (sid,)).fetchone()
+        if not r or user["id"] not in (r["from_user"], r["to_user"]):
+            raise HTTPException(404, "Suggestion introuvable")
+        if r["to_user"] != user["id"]:
+            raise HTTPException(403, "Seul le destinataire peut répondre")
+        if r["status"] != "pending":
+            raise HTTPException(409, "Cette suggestion a déjà reçu une réponse")
+        c.execute("UPDATE poem_suggestions SET status=?, answered_at=? WHERE id=?",
+                  ("accepted" if accept else "declined", now_iso(), sid))
+        r = c.execute("SELECT * FROM poem_suggestions WHERE id=?", (sid,)).fetchone()
+        names = {x["id"]: x["pseudo"] for x in c.execute("SELECT id,pseudo FROM users").fetchall()}
+        return suggestion_view(c, r, names)
+
+
+@app.post("/api/poem-suggestions/{sid}/accept")
+def accept_suggestion(sid: int, user=Depends(current_user)):
+    return _answer_suggestion(sid, user, True)
+
+
+@app.post("/api/poem-suggestions/{sid}/decline")
+def decline_suggestion(sid: int, user=Depends(current_user)):
+    return _answer_suggestion(sid, user, False)
 
 
 # ---------------------------------------------------------------- AI comments

@@ -9,7 +9,8 @@ class SocialException implements Exception {
   final String message;
   final bool offline;
   final bool unauthorized;
-  SocialException(this.message, {this.offline = false, this.unauthorized = false});
+  final int? status;
+  SocialException(this.message, {this.offline = false, this.unauthorized = false, this.status});
   @override
   String toString() => message;
 }
@@ -60,15 +61,39 @@ class FriendRow {
 }
 
 /// Fiche détaillée d'un ami (serveur >= 0.2.0).
+/// Statut d'un poème chez un ami : queued (à apprendre), learned (appris), known (déjà connu).
+String poemStatusLabel(String status) => switch (status) {
+      'queued' => 'à apprendre',
+      'known' => 'déjà connu',
+      _ => 'appris',
+    };
+
+class FriendPoem {
+  final String key, title, poet, status;
+  FriendPoem.fromJson(Map<String, dynamic> j)
+      : key = j['poem_key'] as String? ?? '',
+        title = j['poem_title'] as String? ?? j['title'] as String? ?? '',
+        poet = j['poet'] as String? ?? '',
+        status = j['status'] as String? ?? 'learned';
+}
+
 class FriendDetail {
   final FriendRow row;
   final String? joined;
   final int daysActive;
   final List<RecentPoem> activity;
+
+  /// Poèmes de l'ami (serveur >= 0.3.0) ; null si le serveur est plus ancien.
+  final List<FriendPoem>? poems;
+
+  /// true si l'ami a une appli >= 0.3.0 qui envoie sa liste complète (y compris « à apprendre »).
+  final bool poemsShared;
   FriendDetail.fromJson(Map<String, dynamic> j)
       : row = FriendRow.fromJson(j),
         joined = j['joined'] as String?,
         daysActive = (j['days_active'] as num?)?.toInt() ?? 0,
+        poems = j['poems'] == null ? null : [for (final e in (j['poems'] as List)) FriendPoem.fromJson((e as Map).cast<String, dynamic>())],
+        poemsShared = j['poems_shared'] as bool? ?? false,
         activity = [for (final e in (j['activity'] as List? ?? const [])) RecentPoem.fromJson((e as Map).cast<String, dynamic>())];
 }
 
@@ -112,6 +137,55 @@ class ChallengeItem {
         };
 }
 
+/// Poème d'un autre utilisateur (GET /api/poems/friends).
+class FriendPoemState {
+  final String pseudo, key, title, poet, status;
+  FriendPoemState.fromJson(Map<String, dynamic> j)
+      : pseudo = j['pseudo'] as String? ?? '',
+        key = j['poem_key'] as String? ?? '',
+        title = j['poem_title'] as String? ?? '',
+        poet = j['poet'] as String? ?? '',
+        status = j['status'] as String? ?? 'learned';
+}
+
+/// Suggestion de poème entre amis.
+class PoemSuggestion {
+  final int id;
+  final String from, to, poemKey, poemTitle, poet, collection, status;
+  final String? createdAt;
+  final bool duplicate;
+  PoemSuggestion.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as int,
+        from = j['from'] as String? ?? '',
+        to = j['to'] as String? ?? '',
+        poemKey = j['poem_key'] as String? ?? '',
+        poemTitle = j['poem_title'] as String? ?? '',
+        poet = j['poet'] as String? ?? '',
+        collection = j['collection'] as String? ?? '',
+        status = j['status'] as String? ?? 'pending',
+        duplicate = j['duplicate'] as bool? ?? false,
+        createdAt = j['created_at'] as String?;
+  bool get pending => status == 'pending';
+}
+
+/// Compte vu par l'administrateur.
+class AdminUser {
+  final String pseudo;
+  final String? createdAt, lastActivity;
+  final int poems, known, events;
+  final double score;
+  final bool isAdmin;
+  AdminUser.fromJson(Map<String, dynamic> j)
+      : pseudo = j['pseudo'] as String,
+        createdAt = j['created_at'] as String?,
+        lastActivity = j['last_activity'] as String?,
+        poems = (j['poems_count'] as num?)?.toInt() ?? 0,
+        known = (j['known_count'] as num?)?.toInt() ?? 0,
+        events = (j['events_count'] as num?)?.toInt() ?? 0,
+        score = (j['score'] as num?)?.toDouble() ?? 0,
+        isAdmin = j['is_admin'] as bool? ?? false;
+}
+
 class RemoteComment {
   final String context;
   final List<String> figures;
@@ -131,6 +205,7 @@ class SocialClient {
     try {
       final fut = switch (method) {
         'GET' => _http.get(uri, headers: headers),
+        'DELETE' => _http.delete(uri, headers: headers),
         _ => _http.post(uri, headers: headers, body: body == null ? null : jsonEncode(body)),
       };
       final r = await fut.timeout(timeout ?? const Duration(seconds: 12));
@@ -142,7 +217,7 @@ class SocialClient {
         if (d is String) detail = d;
         if (d is List && d.isNotEmpty) detail = 'Données invalides';
       } catch (_) {}
-      throw SocialException(detail, unauthorized: r.statusCode == 401);
+      throw SocialException(detail, unauthorized: r.statusCode == 401, status: r.statusCode);
     } on SocialException {
       rethrow;
     } on TimeoutException {
@@ -164,8 +239,8 @@ class SocialClient {
 
   Future<Map<String, dynamic>> me() async => (await _req('GET', '/api/me')) as Map<String, dynamic>;
 
-  Future<void> sync(Map<String, dynamic> stats, List<Map<String, dynamic>> events) async {
-    await _req('POST', '/api/sync', body: {'stats': stats, 'events': events}, timeout: const Duration(seconds: 25));
+  Future<void> sync(Map<String, dynamic> stats, List<Map<String, dynamic>> events, {List<Map<String, dynamic>>? poems}) async {
+    await _req('POST', '/api/sync', body: {'stats': stats, 'events': events, 'poems': ?poems}, timeout: const Duration(seconds: 25));
   }
 
   Future<List<FriendRow>> leaderboard() async =>
@@ -207,6 +282,41 @@ class SocialClient {
     if (j['available'] != true) return null;
     return RemoteComment(j['context'] as String, (j['figures'] as List).cast<String>());
   }
+
+  // ------------------------------------------------------------ v0.3
+
+  /// Poèmes des autres utilisateurs. null si le serveur est trop ancien.
+  Future<List<FriendPoemState>?> friendsPoems() async {
+    try {
+      return ((await _req('GET', '/api/poems/friends')) as List).map((e) => FriendPoemState.fromJson((e as Map).cast<String, dynamic>())).toList();
+    } on SocialException catch (e) {
+      if (e.status == 404) return null;
+      rethrow;
+    }
+  }
+
+  Future<PoemSuggestion> suggestPoem({required String to, required String poemKey, required String title, String poet = '', String collection = ''}) async =>
+      PoemSuggestion.fromJson(await _req('POST', '/api/poem-suggestions',
+          body: {'to': to, 'poem_key': poemKey, 'poem_title': title, 'poet': poet, 'collection': collection}) as Map<String, dynamic>);
+
+  /// (reçues, envoyées). null si le serveur est trop ancien.
+  Future<(List<PoemSuggestion>, List<PoemSuggestion>)?> poemSuggestions() async {
+    try {
+      final j = (await _req('GET', '/api/poem-suggestions')) as Map<String, dynamic>;
+      List<PoemSuggestion> parse(String k) => [for (final e in (j[k] as List? ?? const [])) PoemSuggestion.fromJson((e as Map).cast<String, dynamic>())];
+      return (parse('received'), parse('sent'));
+    } on SocialException catch (e) {
+      if (e.status == 404) return null;
+      rethrow;
+    }
+  }
+
+  Future<void> answerPoemSuggestion(int id, bool accept) => _req('POST', '/api/poem-suggestions/$id/${accept ? 'accept' : 'decline'}');
+
+  Future<List<AdminUser>> adminUsers() async =>
+      ((await _req('GET', '/api/admin/users')) as List).map((e) => AdminUser.fromJson((e as Map).cast<String, dynamic>())).toList();
+
+  Future<void> adminDeleteUser(String pseudo) => _req('DELETE', '/api/admin/users/${Uri.encodeComponent(pseudo)}');
 
   void dispose() => _http.close();
 }

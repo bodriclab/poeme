@@ -48,6 +48,32 @@ CREATE TABLE IF NOT EXISTS challenges (
   start_day TEXT,                -- set when accepted
   end_day TEXT
 );
+CREATE TABLE IF NOT EXISTS user_poems (
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  poem_key TEXT NOT NULL,        -- titre de la page Wikisource
+  title TEXT NOT NULL,
+  poet TEXT NOT NULL DEFAULT '',
+  collection TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL,          -- queued (à apprendre) | learned (appris) | known (déjà connu)
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY(user_id, poem_key)
+);
+CREATE TABLE IF NOT EXISTS poem_shares (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id),
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS poem_suggestions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  from_user INTEGER NOT NULL REFERENCES users(id),
+  to_user INTEGER NOT NULL REFERENCES users(id),
+  poem_key TEXT NOT NULL,
+  poem_title TEXT NOT NULL,
+  poet TEXT NOT NULL DEFAULT '',
+  collection TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL,          -- pending | accepted | declined
+  created_at TEXT NOT NULL,
+  answered_at TEXT
+);
 CREATE TABLE IF NOT EXISTS comments (
   poem_key TEXT PRIMARY KEY,
   context TEXT NOT NULL,

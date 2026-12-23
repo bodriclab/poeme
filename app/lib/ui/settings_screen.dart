@@ -3,6 +3,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
+import 'admin_screen.dart';
 import 'connect_form.dart';
 import 'import_screen.dart';
 import 'update_dialog.dart';
@@ -21,6 +22,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<AppState>().refreshSocialExtras();
+    });
     PackageInfo.fromPlatform().then((p) => mounted ? setState(() => version = p.version) : null);
   }
 
@@ -134,6 +138,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
               );
               if (ok == true) await st.disconnect();
             },
+          ),
+        ],
+        if (st.social != null && st.isAdmin == true) ...[
+          header('Administration'),
+          ListTile(
+            leading: const Icon(Icons.admin_panel_settings_outlined),
+            title: const Text('Administration'),
+            subtitle: const Text('Voir les comptes du serveur et supprimer un compte abandonné'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminScreen())),
           ),
         ],
         header('Texte des poèmes'),
