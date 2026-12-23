@@ -204,7 +204,7 @@ class WikisourceClient {
         'apprefix': prefix,
         'aplimit': '500',
         'apfilterredir': 'nonredirects',
-        if (cont != null) 'apcontinue': cont,
+        'apcontinue': ?cont,
       });
       final pages = ((j['query'] as Map?)?['allpages'] as List?) ?? const [];
       for (final p in pages) {

@@ -3,7 +3,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:poeme/services/poem_parser.dart';
 import 'package:poeme/services/wikisource.dart';
 
 Future<void> main() async {

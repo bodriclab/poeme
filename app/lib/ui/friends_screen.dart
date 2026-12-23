@@ -263,16 +263,18 @@ class _ConnectedState extends State<_Connected> {
   }
 
   Future<void> _answer(ChallengeItem ch, bool accept) async {
+    final messenger = ScaffoldMessenger.of(context);
     try {
       await context.read<AppState>().social!.answerChallenge(ch.id, accept);
       await _load();
     } on SocialException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
     }
   }
 
   Future<void> _newChallenge(BuildContext context) async {
     final st = context.read<AppState>();
+    final messenger = ScaffoldMessenger.of(context);
     final friends = board!.where((b) => b.pseudo != st.settings.pseudo).map((b) => b.pseudo).toList();
     var to = friends.first;
     var kind = 'learn_poem';
@@ -325,7 +327,6 @@ class _ConnectedState extends State<_Connected> {
       ),
     );
     if (ok != true) return;
-    final messenger = ScaffoldMessenger.of(context);
     try {
       final p = poemId == null ? null : st.poem(poemId!);
       await st.social!.createChallenge(
@@ -339,7 +340,7 @@ class _ConnectedState extends State<_Connected> {
       await _load();
       messenger.showSnackBar(SnackBar(content: Text('Défi envoyé à $to')));
     } on SocialException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
     }
   }
 }

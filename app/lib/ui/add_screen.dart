@@ -248,7 +248,7 @@ class PoemResultTile extends StatelessWidget {
               if (picker != null)
                 ListenableBuilder(
                   listenable: picker!,
-                  builder: (_, __) => Checkbox(value: picker!.has(page) || inList, onChanged: inList ? null : (_) => picker!.toggle(PickItem(page, title, poet, p))),
+                  builder: (_, _) => Checkbox(value: picker!.has(page) || inList, onChanged: inList ? null : (_) => picker!.toggle(PickItem(page, title, poet, p))),
                 )
               else if (inList)
                 Padding(padding: const EdgeInsets.all(12), child: Icon(Icons.check_circle, color: cs.primary))

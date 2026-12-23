@@ -148,9 +148,9 @@ class SocialClient {
         'to': to,
         'kind': kind,
         'days': days,
-        if (poemKey != null) 'poem_key': poemKey,
-        if (poemTitle != null) 'poem_title': poemTitle,
-        if (poet != null) 'poet': poet,
+        'poem_key': ?poemKey,
+        'poem_title': ?poemTitle,
+        'poet': ?poet,
       });
 
   Future<void> answerChallenge(int id, bool accept) => _req('POST', '/api/challenges/$id/${accept ? 'accept' : 'decline'}');
