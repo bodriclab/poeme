@@ -20,6 +20,7 @@ import 'package:poeme/services/poem_parser.dart';
 import 'package:poeme/services/spelling.dart';
 import 'package:poeme/ui/widgets.dart';
 import 'package:poeme/ui/poem_screen.dart';
+import 'package:poeme/ui/settings_screen.dart';
 import 'package:poeme/models/poem.dart';
 import 'package:poeme/state/app_state.dart';
 import 'package:provider/provider.dart';
@@ -121,10 +122,12 @@ Future<void> saveShot(WidgetTester tester, String name) async {
   });
 }
 
-/// Le bouton d'import est sous les 3 suggestions : selon leur hauteur (réseau), il peut être hors écran.
+/// Ouvre l'écran d'import depuis les Réglages (indépendant des suggestions et du défilement de l'onglet Ajouter).
 Future<void> openImport(WidgetTester tester) async {
-  final btn = find.text('Importer des poèmes que je connais déjà');
-  final list = find.byType(Scrollable).first;
+  await tester.tap(find.text('Réglages').last);
+  await tester.pumpAndSettle();
+  final btn = find.text('Ajouter des poèmes que je connais déjà');
+  final list = find.descendant(of: find.byType(SettingsScreen), matching: find.byType(Scrollable)).first;
   for (var i = 0; i < 12 && btn.evaluate().isEmpty; i++) {
     await tester.drag(list, const Offset(0, -300));
     await tester.pumpAndSettle();
