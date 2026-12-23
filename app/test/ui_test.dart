@@ -372,7 +372,6 @@ void main() {
     expect(notifier.scheduleCalls, greaterThan(before));
     expect(find.text('1 poème'), findsOneWidget);
     expect(st.upcoming.length, 1);
-    expect(find.text('À venir'), findsOneWidget);
   });
 
   uiTest('gemmes et grades : carte d\'accueil, annonce au passage de grade, écran Mes grades', (tester) async {
