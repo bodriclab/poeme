@@ -1,0 +1,1040 @@
+{
+ "version": 1,
+ "poets": [
+  {
+   "name": "Victor Hugo",
+   "dates": "1802–1885",
+   "collections": [
+    {
+     "title": "Les Contemplations",
+     "prefix": "Les Contemplations/"
+    },
+    {
+     "title": "Les Châtiments",
+     "prefix": "Les Châtiments/"
+    },
+    {
+     "title": "Les Orientales",
+     "prefix": "Les Orientales/"
+    },
+    {
+     "title": "Les Feuilles d’automne",
+     "prefix": "Les Feuilles d’automne/"
+    },
+    {
+     "title": "Les Chants du crépuscule",
+     "prefix": "Les Chants du crépuscule/"
+    },
+    {
+     "title": "Les Voix intérieures",
+     "prefix": "Les Voix intérieures/"
+    },
+    {
+     "title": "Les Rayons et les Ombres",
+     "prefix": "Les Rayons et les Ombres/"
+    },
+    {
+     "title": "Odes et Ballades",
+     "prefix": "Odes et Ballades/"
+    },
+    {
+     "title": "La Légende des siècles",
+     "prefix": "La Légende des siècles/"
+    }
+   ],
+   "popular": [
+    {
+     "title": "Demain, dès l’aube",
+     "page": "Les Contemplations/« Demain, dès l’aube, à l’heure où blanchit la campagne »"
+    },
+    {
+     "title": "Booz endormi",
+     "page": "La Légende des siècles/Booz endormi"
+    },
+    {
+     "title": "Aimons toujours ! aimons encore !",
+     "page": "Les Contemplations/« Aimons toujours ! aimons encore »"
+    },
+    {
+     "title": "Ce siècle avait deux ans",
+     "page": "Les Feuilles d’automne/« Ce siècle avait deux ans ! »"
+    },
+    {
+     "title": "Oceano nox",
+     "page": "Les Rayons et les Ombres/Oceano nox"
+    },
+    {
+     "title": "Les Djinns",
+     "page": "Les Orientales/Les Djinns"
+    },
+    {
+     "title": "À Villequier",
+     "page": "Les Contemplations/À Villequier"
+    },
+    {
+     "title": "Après la bataille",
+     "page": "La Légende des siècles/Après la bataille"
+    },
+    {
+     "title": "Elle avait pris ce pli",
+     "page": "Les Contemplations/« Elle avait pris ce pli dans son âge enfantin »"
+    },
+    {
+     "title": "Melancholia",
+     "page": "Les Contemplations/Melancholia"
+    },
+    {
+     "title": "Veni, vidi, vixi",
+     "page": "Les Contemplations/Veni, vidi, vixi"
+    },
+    {
+     "title": "Lorsque l’enfant paraît",
+     "page": "Les Feuilles d’automne/« Lorsque l’enfant paraît »"
+    },
+    {
+     "title": "Ultima verba",
+     "page": "Ultima verba (Hugo)"
+    },
+    {
+     "title": "L’Expiation",
+     "page": "L’Expiation"
+    },
+    {
+     "title": "Extase",
+     "page": "Les Orientales/Extase"
+    },
+    {
+     "title": "La Conscience",
+     "page": "La Légende des siècles/La Conscience"
+    }
+   ]
+  },
+  {
+   "name": "Charles Baudelaire",
+   "dates": "1821–1867",
+   "collections": [
+    {
+     "title": "Les Fleurs du mal (1868)",
+     "prefix": "Les Fleurs du mal (1868)/"
+    },
+    {
+     "title": "Les Fleurs du mal (1861)",
+     "prefix": "Les Fleurs du mal (1861)/"
+    }
+   ],
+   "popular": [
+    {
+     "title": "L’Albatros",
+     "page": "Les Fleurs du mal (1861)/L’Albatros"
+    },
+    {
+     "title": "Correspondances",
+     "page": "Les Fleurs du mal (1868)/Correspondances"
+    },
+    {
+     "title": "Spleen (Quand le ciel bas et lourd)",
+     "page": "Les Fleurs du mal (1868)/Spleen (« Quand le ciel bas et lourd pèse comme un couvercle »)"
+    },
+    {
+     "title": "L’Invitation au voyage",
+     "page": "Les Fleurs du mal (Revue des Deux Mondes)/L’Invitation au voyage"
+    },
+    {
+     "title": "Harmonie du soir",
+     "page": "Les Fleurs du mal (1868)/Harmonie du soir"
+    },
+    {
+     "title": "Recueillement",
+     "page": "Les Fleurs du mal (1868)/Recueillement"
+    },
+    {
+     "title": "À une passante",
+     "page": "Les Fleurs du mal (1868)/À une passante"
+    },
+    {
+     "title": "Élévation",
+     "page": "Les Fleurs du mal (1868)/Élévation"
+    },
+    {
+     "title": "La Vie antérieure",
+     "page": "Les Fleurs du mal (1868)/La Vie antérieure"
+    },
+    {
+     "title": "Le Balcon",
+     "page": "Les Fleurs du mal (1868)/Le Balcon"
+    },
+    {
+     "title": "Les Chats",
+     "page": "Les Fleurs du mal (1868)/Les Chats"
+    },
+    {
+     "title": "Hymne à la Beauté",
+     "page": "Les Fleurs du mal (1868)/Hymne à la beauté"
+    },
+    {
+     "title": "La Beauté",
+     "page": "Les Fleurs du mal (1868)/La Beauté"
+    },
+    {
+     "title": "L’Ennemi",
+     "page": "Les Fleurs du mal (1868)/L’Ennemi"
+    },
+    {
+     "title": "Les Hiboux",
+     "page": "Les Fleurs du mal (1868)/Les Hiboux"
+    },
+    {
+     "title": "Le Serpent qui danse",
+     "page": "Les Fleurs du mal (1868)/Le Serpent qui danse"
+    },
+    {
+     "title": "Le Chat",
+     "page": "Les Fleurs du mal (1868)/Le Chat (« Viens, mon beau chat, sur mon cœur amoureux »)"
+    },
+    {
+     "title": "La Mort des amants",
+     "page": "Les Fleurs du mal (éd. 1857)/La Mort des amants"
+    },
+    {
+     "title": "L’Homme et la Mer",
+     "page": "Les Fleurs du mal (1868)/L’Homme et la mer"
+    }
+   ]
+  },
+  {
+   "name": "Paul Verlaine",
+   "dates": "1844–1896",
+   "collections": [
+    {
+     "title": "Poèmes saturniens (1902)",
+     "prefix": "Poèmes saturniens (1902)/"
+    },
+    {
+     "title": "Fêtes galantes (1902)",
+     "prefix": "Fêtes galantes (1902)/"
+    },
+    {
+     "title": "Romances sans paroles (1902)",
+     "prefix": "Romances sans paroles (1902)/"
+    },
+    {
+     "title": "Sagesse (1902)",
+     "prefix": "Sagesse (1902)/"
+    },
+    {
+     "title": "Jadis et naguère (1902)",
+     "prefix": "Jadis et naguère (1902)/"
+    }
+   ],
+   "popular": [
+    {
+     "title": "Chanson d’automne",
+     "page": "Poèmes saturniens (1902)/Chanson d’automne"
+    },
+    {
+     "title": "Il pleure dans mon cœur",
+     "page": "Romances sans paroles (1902)/« Il pleure dans mon cœur »"
+    },
+    {
+     "title": "Mon rêve familier",
+     "page": "Poèmes saturniens (1902)/Mon rêve familier"
+    },
+    {
+     "title": "Clair de lune",
+     "page": "Fêtes galantes (1902)/Clair de lune"
+    },
+    {
+     "title": "Green",
+     "page": "Romances sans paroles (1902)/Green"
+    },
+    {
+     "title": "Le ciel est par-dessus le toit",
+     "page": "Sagesse (1902)/« Le ciel est, par-dessus le toit »"
+    },
+    {
+     "title": "Colloque sentimental",
+     "page": "Fêtes galantes (1902)/Colloque sentimental"
+    },
+    {
+     "title": "Art poétique",
+     "page": "Jadis et naguère (1902)/Art poétique"
+    },
+    {
+     "title": "Après trois ans",
+     "page": "Poèmes saturniens (1902)/Après trois ans"
+    },
+    {
+     "title": "Un grand sommeil noir",
+     "page": "Sagesse (1902)/« Un grand sommeil noir »"
+    },
+    {
+     "title": "Femme et chatte",
+     "page": "Poèmes saturniens (1902)/Femme et chatte"
+    },
+    {
+     "title": "Mandoline",
+     "page": "Fêtes galantes (1902)/Mandoline"
+    },
+    {
+     "title": "À la promenade",
+     "page": "Fêtes galantes (1902)/À la promenade"
+    }
+   ]
+  },
+  {
+   "name": "Arthur Rimbaud",
+   "dates": "1854–1891",
+   "collections": [
+    {
+     "title": "Poésies (éd. Vanier, 1895)",
+     "prefix": "Poésies (Rimbaud)/éd. Vanier, 1895/"
+    },
+    {
+     "title": "Poésies (Œuvres)",
+     "prefix": "Œuvres (Rimbaud)/Poésies/"
+    }
+   ],
+   "popular": [
+    {
+     "title": "Le Dormeur du val",
+     "page": "Œuvres (Rimbaud)/Poésies/Le Dormeur du Val"
+    },
+    {
+     "title": "Ma Bohème",
+     "page": "Œuvres (Rimbaud)/Poésies/Ma Bohème"
+    },
+    {
+     "title": "Sensation",
+     "page": "Œuvres complètes (Rimbaud)/Sensation"
+    },
+    {
+     "title": "Le Bateau ivre",
+     "page": "Poésies (Rimbaud)/éd. Vanier, 1895/Le Bateau ivre"
+    },
+    {
+     "title": "Voyelles",
+     "page": "Poésies (Rimbaud)/éd. Vanier, 1895/Voyelles"
+    },
+    {
+     "title": "Le Mal",
+     "page": "Œuvres (Rimbaud)/Poésies/Le Mal"
+    },
+    {
+     "title": "Les Effarés",
+     "page": "Œuvres (Rimbaud)/Poésies/Les Effarés"
+    },
+    {
+     "title": "Au Cabaret-Vert",
+     "page": "Œuvres (Rimbaud)/Poésies/Au Cabaret-vert"
+    },
+    {
+     "title": "Rêvé pour l’hiver",
+     "page": "Œuvres (Rimbaud)/Poésies/Rêvé pour l’hiver"
+    },
+    {
+     "title": "Le Buffet",
+     "page": "Poésies (Rimbaud)/éd. Vanier, 1895/Le Buffet"
+    },
+    {
+     "title": "Ophélie",
+     "page": "Poésies (Rimbaud)/éd. Vanier, 1895/Ophélie"
+    },
+    {
+     "title": "Les Chercheuses de poux",
+     "page": "Œuvres (Rimbaud)/Poésies/Les chercheuses de poux"
+    },
+    {
+     "title": "Les Corbeaux",
+     "page": "Œuvres (Rimbaud)/Poésies/Les Corbeaux"
+    },
+    {
+     "title": "Roman",
+     "page": "Poésies (Rimbaud)/éd. Vanier, 1895/Roman"
+    },
+    {
+     "title": "Le Cœur volé",
+     "page": "Poésies (Rimbaud)/éd. Vanier, 1895/Le Cœur volé"
+    },
+    {
+     "title": "L’Éternité",
+     "page": "Œuvres complètes (Rimbaud)/Éternité"
+    },
+    {
+     "title": "Oraison du soir",
+     "page": "Œuvres (Rimbaud)/Poésies/Oraison du soir"
+    }
+   ]
+  },
+  {
+   "name": "Guillaume Apollinaire",
+   "dates": "1880–1918",
+   "collections": [
+    {
+     "title": "Alcools",
+     "prefix": "Alcools/"
+    },
+    {
+     "title": "Calligrammes",
+     "prefix": "Calligrammes/"
+    }
+   ],
+   "popular": [
+    {
+     "title": "Le Pont Mirabeau",
+     "page": "Alcools/Le Pont Mirabeau"
+    },
+    {
+     "title": "Automne",
+     "page": "Alcools/Automne"
+    },
+    {
+     "title": "Marie",
+     "page": "Alcools/Marie"
+    },
+    {
+     "title": "Zone",
+     "page": "Alcools/Zone"
+    },
+    {
+     "title": "Les Colchiques",
+     "page": "Alcools/Les Colchiques"
+    },
+    {
+     "title": "Mai",
+     "page": "Alcools/Mai"
+    },
+    {
+     "title": "Il pleut",
+     "page": "Calligrammes/Il pleut"
+    },
+    {
+     "title": "La Chanson du mal-aimé",
+     "page": "Alcools/La Chanson du mal-aimé"
+    },
+    {
+     "title": "Automne malade",
+     "page": "Alcools/Automne Malade"
+    },
+    {
+     "title": "Les Sapins",
+     "page": "Alcools/Les Sapins"
+    },
+    {
+     "title": "Nuit rhénane",
+     "page": "Alcools/Nuit rhénane"
+    },
+    {
+     "title": "Clair de lune",
+     "page": "Alcools/Clair de Lune"
+    }
+   ]
+  },
+  {
+   "name": "Alfred de Musset",
+   "dates": "1810–1857",
+   "collections": [
+    {
+     "title": "Poésies nouvelles (1836-1852)",
+     "prefix": "Poésies nouvelles (1836-1852)/"
+    },
+    {
+     "title": "Premières Poésies (Musset, éd. 1863)",
+     "prefix": "Premières Poésies (Musset, éd. 1863)/"
+    }
+   ],
+   "popular": [
+    {
+     "title": "Tristesse",
+     "page": "Poésies nouvelles (1836-1852)/Tristesse"
+    },
+    {
+     "title": "Ballade à la lune",
+     "page": "Premières Poésies (Musset, éd. 1863)/Ballade à la Lune"
+    },
+    {
+     "title": "Lucie",
+     "page": "Poésies nouvelles (1836-1852)/Lucie"
+    },
+    {
+     "title": "La Nuit de mai",
+     "page": "Poésies nouvelles (1836-1852)/La Nuit de mai"
+    },
+    {
+     "title": "À Ninon",
+     "page": "Poésies nouvelles (1836-1852)/À Ninon"
+    },
+    {
+     "title": "Chanson de Fortunio",
+     "page": "Poésies nouvelles (1836-1852)/Chanson de Fortunio"
+    }
+   ]
+  },
+  {
+   "name": "Alphonse de Lamartine",
+   "dates": "1790–1869",
+   "collections": [
+    {
+     "title": "Méditations poétiques (éd. originale 1820)",
+     "prefix": "Méditations poétiques (éd. originale 1820)/"
+    },
+    {
+     "title": "Harmonies poétiques et religieuses",
+     "prefix": "Harmonies poétiques et religieuses/"
+    },
+    {
+     "title": "Recueillements poétiques",
+     "prefix": "Recueillements poétiques/"
+    },
+    {
+     "title": "Œuvres complètes, tome 1 (1860)",
+     "prefix": "Œuvres complètes de Lamartine (1860)/Tome 1/"
+    }
+   ],
+   "popular": [
+    {
+     "title": "Le Lac",
+     "page": "Œuvres complètes de Lamartine (1860)/Tome 1/Le Lac"
+    },
+    {
+     "title": "L’Isolement",
+     "page": "Œuvres complètes de Lamartine (1860)/Tome 1/L’Isolement"
+    },
+    {
+     "title": "Le Vallon",
+     "page": "Œuvres complètes de Lamartine (1860)/Tome 1/Le Vallon"
+    },
+    {
+     "title": "Le Crucifix",
+     "page": "Œuvres complètes de Lamartine (1860)/Tome 1/Le Crucifix"
+    },
+    {
+     "title": "Automne",
+     "page": "Œuvres complètes de Lamartine (1860)/Tome 1/L’Automne"
+    },
+    {
+     "title": "Le Soir",
+     "page": "Œuvres complètes de Lamartine (1860)/Tome 1/Le Soir"
+    }
+   ]
+  },
+  {
+   "name": "Alfred de Vigny",
+   "dates": "1797–1863",
+   "collections": [
+    {
+     "title": "Les Destinées (recueil)",
+     "prefix": "Les Destinées (recueil)/"
+    },
+    {
+     "title": "Poèmes antiques et modernes",
+     "prefix": "Poèmes antiques et modernes/"
+    }
+   ],
+   "popular": [
+    {
+     "title": "La Mort du loup",
+     "page": "Les Destinées (recueil)/La Mort du loup"
+    },
+    {
+     "title": "Le Cor",
+     "page": "Poésies/Lemerre, 1883/Le Cor"
+    },
+    {
+     "title": "La Maison du berger",
+     "page": "Poèmes philosophiques/La Maison du Berger"
+    },
+    {
+     "title": "Moïse",
+     "page": "Poésies/Lemerre, 1883/Moïse"
+    },
+    {
+     "title": "La Colère de Samson",
+     "page": "Les Destinées (recueil)/La Colère de Samson"
+    }
+   ]
+  },
+  {
+   "name": "José-Maria de Heredia",
+   "dates": "1842–1905",
+   "collections": [
+    {
+     "title": "Les Trophées",
+     "prefix": "Les Trophées/"
+    }
+   ],
+   "popular": [
+    {
+     "title": "Les Conquérants",
+     "page": "Les Trophées/Les Conquérants"
+    },
+    {
+     "title": "Soleil couchant",
+     "page": "Les Trophées/Soleil couchant"
+    },
+    {
+     "title": "Le Récif de corail",
+     "page": "Les Trophées/Le Récif de corail"
+    },
+    {
+     "title": "La Mort de l’aigle",
+     "page": "Les Trophées/La Mort de L’Aigle"
+    }
+   ]
+  },
+  {
+   "name": "Leconte de Lisle",
+   "dates": "1818–1894",
+   "collections": [
+    {
+     "title": "Poèmes antiques",
+     "prefix": "Poèmes antiques/"
+    }
+   ],
+   "popular": [
+    {
+     "title": "Les Éléphants",
+     "page": "Les Éléphants"
+    },
+    {
+     "title": "Midi",
+     "page": "Poèmes antiques/Midi"
+    },
+    {
+     "title": "Le Sommeil du condor",
+     "page": "Le Sommeil du condor"
+    },
+    {
+     "title": "Les Hurleurs",
+     "page": "Les Hurleurs"
+    }
+   ]
+  },
+  {
+   "name": "Gérard de Nerval",
+   "dates": "1808–1855",
+   "collections": [
+    {
+     "title": "Les Chimères",
+     "prefix": "Les Chimères/"
+    }
+   ],
+   "popular": [
+    {
+     "title": "Fantaisie",
+     "page": "Fantaisie (Nerval)"
+    },
+    {
+     "title": "Artémis",
+     "page": "Les Chimères/Artémis"
+    },
+    {
+     "title": "Vers dorés",
+     "page": "Les Chimères/Vers dorés"
+    },
+    {
+     "title": "Delfica",
+     "page": "Les Chimères/Delfica"
+    },
+    {
+     "title": "El Desdichado",
+     "page": "Les Chimères/El Desdichado"
+    },
+    {
+     "title": "El Desdichado",
+     "page": "El Desdichado"
+    }
+   ]
+  },
+  {
+   "name": "Théophile Gautier",
+   "dates": "1811–1872",
+   "collections": [
+    {
+     "title": "Émaux et Camées",
+     "prefix": "Émaux et Camées/"
+    },
+    {
+     "title": "España",
+     "prefix": "España/"
+    }
+   ],
+   "popular": [
+    {
+     "title": "Symphonie en blanc majeur",
+     "page": "Émaux et Camées/Symphonie en blanc majeur"
+    }
+   ]
+  },
+  {
+   "name": "Stéphane Mallarmé",
+   "dates": "1842–1898",
+   "collections": [
+    {
+     "title": "Poésies (Mallarmé, 1914, 8e éd.)",
+     "prefix": "Poésies (Mallarmé, 1914, 8e éd.)/"
+    },
+    {
+     "title": "Vers et Prose (Mallarmé)",
+     "prefix": "Vers et Prose (Mallarmé)/"
+    }
+   ],
+   "popular": [
+    {
+     "title": "Brise marine",
+     "page": "Brise marine (Stéphane Mallarmé) (1887)"
+    },
+    {
+     "title": "L’Azur",
+     "page": "Vers et Prose (Mallarmé)/L’Azur"
+    },
+    {
+     "title": "Apparition",
+     "page": "Apparition (Stéphane Mallarmé) (1887)"
+    },
+    {
+     "title": "Les Fenêtres",
+     "page": "Les Fenêtres (Stéphane Mallarmé) (1887)"
+    },
+    {
+     "title": "Le vierge, le vivace et le bel aujourd’hui",
+     "page": "Vers et Prose (Mallarmé)/« Le vierge, le vivace et le bel aujourd’hui »"
+    }
+   ]
+  },
+  {
+   "name": "Marceline Desbordes-Valmore",
+   "dates": "1786–1859",
+   "collections": [
+    {
+     "title": "Poésies (Desbordes-Valmore, 1830)",
+     "prefix": "Poésies (Desbordes-Valmore, 1830)/"
+    },
+    {
+     "title": "Élégies (Marceline Desbordes-Valmore, 1860)",
+     "prefix": "Élégies (Marceline Desbordes-Valmore, 1860)/"
+    }
+   ],
+   "popular": [
+    {
+     "title": "Les Roses de Saadi",
+     "page": "Poésies inédites (Marceline Desbordes-Valmore)/Les Roses de Saadi"
+    },
+    {
+     "title": "Les Séparés",
+     "page": "Les Séparés"
+    },
+    {
+     "title": "Qu’en avez-vous fait ?",
+     "page": "Qu’en avez-vous fait ? (Desbordes-Valmore)"
+    }
+   ]
+  },
+  {
+   "name": "Jules Laforgue",
+   "dates": "1860–1887",
+   "collections": [
+    {
+     "title": "Les Complaintes",
+     "prefix": "Poésies complètes de Jules Laforgue/Les Complaintes/"
+    }
+   ],
+   "popular": [
+    {
+     "title": "Complainte de l’oubli des morts",
+     "page": "Poésies complètes de Jules Laforgue/Les Complaintes/Complainte de l’oubli des Morts"
+    }
+   ]
+  },
+  {
+   "name": "Sully Prudhomme",
+   "dates": "1839–1907",
+   "collections": [
+    {
+     "title": "Poésies 1866-1872",
+     "prefix": "Œuvres de Sully Prudhomme/Poésies 1866-1872/"
+    }
+   ],
+   "popular": [
+    {
+     "title": "Le Vase brisé",
+     "page": "La Vie intérieure/Le Vase brisé"
+    },
+    {
+     "title": "Les Yeux",
+     "page": "La Vie intérieure/Les Yeux"
+    }
+   ]
+  },
+  {
+   "name": "Théodore de Banville",
+   "dates": "1823–1891",
+   "collections": [
+    {
+     "title": "Odes funambulesques",
+     "prefix": "Odes funambulesques/"
+    },
+    {
+     "title": "Les Cariatides (Théodore de Banville)",
+     "prefix": "Les Cariatides (Théodore de Banville)/"
+    }
+   ],
+   "popular": [
+    {
+     "title": "Les Cariatides",
+     "page": "Les Cariatides (Théodore de Banville)/I/Les Cariatides"
+    }
+   ]
+  },
+  {
+   "name": "Jean de La Fontaine",
+   "dates": "1621–1695",
+   "collections": [
+    {
+     "title": "Fables de La Fontaine (éd. Barbin)",
+     "prefix": "Fables de La Fontaine (éd. Barbin)/"
+    },
+    {
+     "title": "Fables de La Fontaine (éd. 1874)",
+     "prefix": "Fables de La Fontaine (éd. 1874)/"
+    }
+   ],
+   "popular": [
+    {
+     "title": "Le Corbeau et le Renard",
+     "page": "Fables de La Fontaine (éd. 1874)/Le Corbeau et le Renard"
+    },
+    {
+     "title": "La Cigale et la Fourmi",
+     "page": "Fables de La Fontaine (éd. 1874)/La Cigale et la Fourmi"
+    },
+    {
+     "title": "Le Loup et l’Agneau",
+     "page": "Fables de La Fontaine (éd. 1874)/Le Loup et l’Agneau"
+    },
+    {
+     "title": "Le Chêne et le Roseau",
+     "page": "Fables de La Fontaine (éd. 1874)/Le Chêne et le Roseau"
+    },
+    {
+     "title": "La Grenouille qui se veut faire aussi grosse que le Bœuf",
+     "page": "Fables de La Fontaine (éd. Barbin)/1/La Grenouille qui se veut faire aussi grosse que le Bœuf"
+    },
+    {
+     "title": "Le Lièvre et la Tortue",
+     "page": "Fables de La Fontaine (éd. 1874)/Le Lièvre et la Tortue"
+    },
+    {
+     "title": "Les Animaux malades de la peste",
+     "page": "Les Animaux malades de la peste"
+    },
+    {
+     "title": "Le Laboureur et ses Enfants",
+     "page": "Fables de La Fontaine (éd. Barbin)/2/Le Laboureur et ses enfants"
+    },
+    {
+     "title": "Les Deux Pigeons",
+     "page": "Les deux Pigeons"
+    },
+    {
+     "title": "Le Rat de ville et le Rat des champs",
+     "page": "Fables de La Fontaine (éd. Barbin)/1/Le Rat de Ville, et le Rat des Champs"
+    },
+    {
+     "title": "Le Meunier, son fils et l’âne",
+     "page": "Fables de La Fontaine (éd. Barbin)/1/Le Meunier, son Fils, et l’Âne"
+    },
+    {
+     "title": "Le Renard et les Raisins",
+     "page": "Fables de La Fontaine (éd. 1874)/Le Renard et les Raisins"
+    }
+   ]
+  },
+  {
+   "name": "Pierre de Ronsard",
+   "dates": "1524–1585",
+   "collections": [
+    {
+     "title": "Le premier livre des Sonnets pour Hélène",
+     "prefix": "Le premier livre des Sonnets pour Hélène/"
+    },
+    {
+     "title": "Le second livre des Sonnets pour Hélène",
+     "prefix": "Le second livre des Sonnets pour Hélène/"
+    },
+    {
+     "title": "Les Amours (1553)",
+     "prefix": "Les Amours (1553)/"
+    }
+   ],
+   "popular": [
+    {
+     "title": "Mignonne, allons voir si la rose",
+     "page": "Les Odes (Ronsard)/« Mignonne, allons voir si la rose »"
+    },
+    {
+     "title": "Quand vous serez bien vieille",
+     "page": "Le second livre des Sonnets pour Hélène/Quand vous serez bien vieille"
+    },
+    {
+     "title": "Comme on voit sur la branche",
+     "page": "Comme on voit sur la branche au mois de May la rose"
+    },
+    {
+     "title": "Ode à Cassandre",
+     "page": "Ode à Cassandre"
+    },
+    {
+     "title": "Sonnet pour Hélène",
+     "page": "Le premier livre des Sonnets pour Hélène/Si c’est aimer"
+    }
+   ]
+  },
+  {
+   "name": "Joachim du Bellay",
+   "dates": "1522–1560",
+   "collections": [
+    {
+     "title": "L’Olive",
+     "prefix": "L’Olive/"
+    }
+   ],
+   "popular": [
+    {
+     "title": "Les Regrets",
+     "page": "Les Regrets (du Bellay)"
+    },
+    {
+     "title": "Heureux qui, comme Ulysse, a fait un beau voyage",
+     "page": "Le Livre des sonnets/Heureux qui, comme Ulysse, a fait un beau voyage"
+    }
+   ]
+  },
+  {
+   "name": "Charles Cros",
+   "dates": "1842–1888",
+   "collections": [
+    {
+     "title": "Le Coffret de santal (éd. 1879)",
+     "prefix": "Le Coffret de santal (éd. 1879)/"
+    }
+   ],
+   "popular": [
+    {
+     "title": "Le Hareng saur",
+     "page": "Le Coffret de santal (éd. 1879)/Le Hareng saur"
+    }
+   ]
+  },
+  {
+   "name": "François Villon",
+   "dates": "1431–1463?",
+   "collections": [],
+   "popular": [
+    {
+     "title": "Ballade des pendus",
+     "page": "Ballade des pendus"
+    },
+    {
+     "title": "Ballade des dames du temps jadis",
+     "page": "Anthologie des matinées poétiques/Ballade des dames du temps jadis"
+    }
+   ]
+  },
+  {
+   "name": "Paul Valéry",
+   "dates": "1871–1945",
+   "collections": [],
+   "popular": [
+    {
+     "title": "Le Cimetière marin",
+     "page": "Le Cimetière marin"
+    },
+    {
+     "title": "Le Vin perdu",
+     "page": "Le Vin perdu"
+    }
+   ]
+  },
+  {
+   "name": "Tristan Corbière",
+   "dates": "1845–1875",
+   "collections": [],
+   "popular": [
+    {
+     "title": "Le Crapaud",
+     "page": "Le Crapaud (Corbière)"
+    },
+    {
+     "title": "Épitaphe",
+     "page": "Épitaphe (Corbière)"
+    }
+   ]
+  },
+  {
+   "name": "André Chénier",
+   "dates": "1762–1794",
+   "collections": [],
+   "popular": [
+    {
+     "title": "La Jeune Captive",
+     "page": "Œuvres poétiques de Chénier (Moland, 1889)/La jeune captive"
+    }
+   ]
+  },
+  {
+   "name": "Charles d’Orléans",
+   "dates": "1394–1465",
+   "collections": [],
+   "popular": [
+    {
+     "title": "Le temps a laissié son manteau",
+     "page": "Le temps a laissié son manteau"
+    }
+   ]
+  },
+  {
+   "name": "Émile Verhaeren",
+   "dates": "1855–1916",
+   "collections": [],
+   "popular": [
+    {
+     "title": "Le Moulin",
+     "page": "Le Moulin (Verhaeren)"
+    }
+   ]
+  },
+  {
+   "name": "Émile Nelligan",
+   "dates": "1879–1941",
+   "collections": [],
+   "popular": [
+    {
+     "title": "Le Vaisseau d’or",
+     "page": "Émile Nelligan et son œuvre/L’âme du poète/Le Vaisseau d’Or"
+    }
+   ]
+  },
+  {
+   "name": "Louise Labé",
+   "dates": "1524–1566",
+   "collections": [],
+   "popular": [
+    {
+     "title": "Baise m’encor, rebaise-moi et baise",
+     "page": "Élégies et Sonnets/Baise m’encor, rebaise moy et baise…"
+    }
+   ]
+  },
+  {
+   "name": "Paul Éluard",
+   "dates": "1895–1952",
+   "collections": [],
+   "popular": [
+    {
+     "title": "Liberté",
+     "page": "Poésie et vérité 1942/Liberté"
+    }
+   ]
+  }
+ ]
+}

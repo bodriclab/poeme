@@ -1,0 +1,585 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../core/dates.dart';
+import '../core/scheduler.dart';
+import '../core/scoring.dart';
+import '../models/catalog.dart';
+import '../models/poem.dart';
+import '../services/notifications.dart';
+import '../services/poem_parser.dart';
+import '../services/social.dart';
+import '../services/store.dart';
+import '../services/suggestions.dart';
+import '../services/updater.dart';
+import '../services/wikisource.dart';
+
+class AppSettings {
+  int reminderHour = 7;
+  int reminderMinute = 30;
+  bool notifications = true;
+  int newPoemEveryDays = 7;
+  int perDay = 1;
+  String themeMode = 'system'; // system | light | dark
+  bool onboarded = false;
+  String? serverUrl;
+  String? token;
+  String? pseudo;
+
+  Map<String, dynamic> toJson() => {
+        'reminderHour': reminderHour,
+        'reminderMinute': reminderMinute,
+        'notifications': notifications,
+        'newPoemEveryDays': newPoemEveryDays,
+        'perDay': perDay,
+        'themeMode': themeMode,
+        'onboarded': onboarded,
+        'serverUrl': serverUrl,
+        'token': token,
+        'pseudo': pseudo,
+      };
+
+  static AppSettings fromJson(Map<String, dynamic>? j) {
+    final s = AppSettings();
+    if (j == null) return s;
+    s.reminderHour = j['reminderHour'] as int? ?? 7;
+    s.reminderMinute = j['reminderMinute'] as int? ?? 30;
+    s.notifications = j['notifications'] as bool? ?? true;
+    s.newPoemEveryDays = j['newPoemEveryDays'] as int? ?? 7;
+    s.perDay = j['perDay'] as int? ?? 1;
+    s.themeMode = j['themeMode'] as String? ?? 'system';
+    s.onboarded = j['onboarded'] as bool? ?? false;
+    s.serverUrl = j['serverUrl'] as String?;
+    s.token = j['token'] as String?;
+    s.pseudo = j['pseudo'] as String?;
+    return s;
+  }
+}
+
+class ImportItem {
+  final ParsedPoem poem;
+  final KnownLevel level;
+  const ImportItem(this.poem, this.level);
+}
+
+class AppState extends ChangeNotifier {
+  final Store? store;
+  final WikisourceClient wiki;
+  final NotificationService? notifier;
+  final Updater? updater;
+  final DateTime Function() clock;
+  Catalog catalog;
+
+  AppSettings settings = AppSettings();
+  final Map<String, PoemEntry> poems = {};
+  final List<Map<String, dynamic>> pendingEvents = [];
+  final Set<String> suggestionsSeen = {};
+  List<String> currentSuggestions = [];
+  List<ParsedPoem> suggestionCards = [];
+  bool suggestionsLoading = false;
+  String? suggestionsError;
+
+  SocialClient? social;
+  bool syncing = false;
+  String? syncError;
+  DateTime? lastSync;
+  UpdateInfo? availableUpdate;
+  late final SuggestionPicker _picker;
+  Timer? _saveTimer;
+  bool loaded = false;
+
+  AppState({this.store, WikisourceClient? wiki, this.notifier, this.updater, DateTime Function()? clock, required this.catalog})
+      : wiki = wiki ?? WikisourceClient(),
+        clock = clock ?? DateTime.now {
+    _picker = SuggestionPicker(catalog);
+  }
+
+  DateTime get today => dateOnly(clock());
+
+  /// Force un rafraîchissement de l'interface (ex. changement de jour).
+  void refresh() => notifyListeners();
+
+  // ------------------------------------------------------------ persistance
+
+  Future<void> load() async {
+    final j = await store?.read() ?? {};
+    settings = AppSettings.fromJson((j['settings'] as Map?)?.cast<String, dynamic>());
+    poems.clear();
+    for (final p in (j['poems'] as List? ?? const [])) {
+      final e = PoemEntry.fromJson((p as Map).cast<String, dynamic>());
+      poems[e.id] = e;
+    }
+    pendingEvents
+      ..clear()
+      ..addAll((j['pendingEvents'] as List? ?? const []).map((e) => (e as Map).cast<String, dynamic>()));
+    suggestionsSeen
+      ..clear()
+      ..addAll((j['suggestionsSeen'] as List? ?? const []).cast<String>());
+    currentSuggestions = (j['currentSuggestions'] as List? ?? const []).cast<String>();
+    _initSocial();
+    loaded = true;
+    notifyListeners();
+  }
+
+  void _initSocial() {
+    social?.dispose();
+    social = (settings.serverUrl != null && settings.token != null)
+        ? SocialClient(baseUrl: settings.serverUrl!, token: settings.token)
+        : null;
+  }
+
+  Map<String, dynamic> toJson() => {
+        'settings': settings.toJson(),
+        'poems': poems.values.map((p) => p.toJson()).toList(),
+        'pendingEvents': pendingEvents,
+        'suggestionsSeen': suggestionsSeen.toList(),
+        'currentSuggestions': currentSuggestions,
+      };
+
+  Future<void> saveNow() async {
+    _saveTimer?.cancel();
+    await store?.write(toJson());
+  }
+
+  void _changed({bool reschedule = true}) {
+    notifyListeners();
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 300), () => store?.write(toJson()));
+    if (reschedule) unawaited(rescheduleNotifications());
+  }
+
+  // ------------------------------------------------------------ requêtes
+
+  List<PoemEntry> get all => poems.values.toList();
+  List<PoemEntry> get active => poems.values.where((p) => p.isActive).toList();
+  List<PoemEntry> get queued => poems.values.where((p) => p.status == PoemStatus.queued).toList()
+    ..sort((a, b) => a.addedAt.compareTo(b.addedAt));
+  PoemEntry? poem(String id) => poems[id];
+  bool has(String id) => poems.containsKey(id);
+
+  List<PoemEntry> get dueToday {
+    final t = today;
+    final l = active.where((p) => p.isDue(t)).toList()..sort((a, b) => a.nextDue!.compareTo(b.nextDue!));
+    return l;
+  }
+
+  /// Révisions à venir (hors celles dues aujourd'hui ou en retard), triées.
+  List<PoemEntry> get upcoming {
+    final t = today;
+    final l = active.where((p) => p.nextDue != null && dateOnly(p.nextDue!).isAfter(t)).toList()
+      ..sort((a, b) => a.nextDue!.compareTo(b.nextDue!));
+    return l;
+  }
+
+  /// Poèmes à réviser un jour donné (aujourd'hui : y compris les retards).
+  List<PoemEntry> dueOn(DateTime day) {
+    final d = dateOnly(day);
+    final t = today;
+    return active.where((p) {
+      if (p.nextDue == null) return false;
+      final nd = dateOnly(p.nextDue!);
+      return d == t ? !nd.isAfter(t) : nd == d;
+    }).toList();
+  }
+
+  Map<String, int> _loadExcluding(Set<String> ids) =>
+      Scheduler.buildLoad(active.where((p) => !ids.contains(p.id)).map((p) => p.nextDue), today);
+
+  DateTime? get lastLearnedOn {
+    DateTime? d;
+    for (final p in poems.values) {
+      if (p.status == PoemStatus.learned && p.learnedOn != null && (d == null || p.learnedOn!.isAfter(d))) d = p.learnedOn;
+    }
+    return d;
+  }
+
+  /// Jours avant le prochain nouveau poème (≤ 0 : c'est le moment).
+  int get daysUntilNewPoem {
+    final l = lastLearnedOn;
+    if (l == null) return 0;
+    return daysBetween(today, addDays(l, settings.newPoemEveryDays));
+  }
+
+  bool get newPoemDue => daysUntilNewPoem <= 0;
+
+  ScoreBreakdown get score {
+    final t = today;
+    var s = 0.0, ww = 0.0;
+    var v = 0, w = 0, learned = 0, known = 0;
+    for (final p in active) {
+      final st = Scoring.strength(stage: p.stage, nextDue: p.nextDue, today: t, gapDays: p.lastGap);
+      s += p.verses * st;
+      ww += p.words * st;
+      v += p.verses;
+      w += p.words;
+      if (p.status == PoemStatus.learned) {
+        learned++;
+      } else {
+        known++;
+      }
+    }
+    return ScoreBreakdown(score: s, poems: learned + known, learned: learned, known: known, verses: v, words: w, weightedWords: ww);
+  }
+
+  double strengthOf(PoemEntry p) => p.isActive ? Scoring.strength(stage: p.stage, nextDue: p.nextDue, today: today, gapDays: p.lastGap) : 0;
+
+  /// Série de jours consécutifs avec au moins un apprentissage ou une récitation.
+  int get streak {
+    final days = <DateTime>{};
+    for (final p in poems.values) {
+      if (p.status == PoemStatus.learned && p.learnedOn != null) days.add(dateOnly(p.learnedOn!));
+      for (final h in p.history) {
+        days.add(dateOnly(h.day));
+      }
+    }
+    var d = today;
+    if (!days.contains(d)) d = addDays(d, -1);
+    var n = 0;
+    while (days.contains(d)) {
+      n++;
+      d = addDays(d, -1);
+    }
+    return n;
+  }
+
+  // ------------------------------------------------------------ actions
+
+  PoemEntry _fromParsed(ParsedPoem p, PoemStatus status) => PoemEntry(
+        id: p.page,
+        title: p.title,
+        poet: p.poet,
+        collection: p.collection,
+        lines: p.lines,
+        status: status,
+        addedAt: clock(),
+      );
+
+  /// Ajoute un poème « à apprendre ». Sans effet s'il est déjà dans la liste.
+  PoemEntry addQueued(ParsedPoem p) {
+    final ex = poems[p.page];
+    if (ex != null) return ex;
+    final e = _fromParsed(p, PoemStatus.queued);
+    poems[e.id] = e;
+    suggestionsSeen.add(e.id);
+    currentSuggestions.remove(e.id);
+    _changed(reschedule: false);
+    unawaited(fetchComment(e));
+    return e;
+  }
+
+  /// Le poème vient d'être appris : première révision demain (ou décalée si jour chargé).
+  void markLearned(String id) {
+    final p = poems[id];
+    if (p == null || p.status == PoemStatus.learned) return;
+    final t = today;
+    p.status = PoemStatus.learned;
+    p.learnedOn = t;
+    p.level = null;
+    p.stage = 0;
+    p.reviewCount = 0;
+    p.history = [];
+    final load = _loadExcluding({id});
+    p.nextDue = Scheduler.firstReview(today: t, load: load, perDay: settings.perDay);
+    p.lastGap = 1;
+    suggestionCards = suggestionCards.where((c) => c.page != id).toList();
+    currentSuggestions.remove(id);
+    _enqueueEvent('learned', p);
+    _changed();
+    unawaited(syncNow());
+  }
+
+  /// Enregistre une récitation et planifie la suivante.
+  ReviewResult review(String id, Rating rating) {
+    final p = poems[id]!;
+    final t = today;
+    final load = _loadExcluding({id});
+    final res = Scheduler.applyRating(stage: p.stage, rating: rating, today: t, load: load, perDay: settings.perDay);
+    p.stage = res.stage;
+    p.nextDue = res.nextDue;
+    p.lastGap = res.gap;
+    p.lastReview = t;
+    p.reviewCount++;
+    p.history.add(ReviewLog(t, rating));
+    _enqueueEvent('review', p, rating: rating);
+    _changed();
+    unawaited(syncNow());
+    return res;
+  }
+
+  /// Aperçu de l'intervalle prévu pour chaque note (sans rien modifier).
+  Map<Rating, ReviewResult> previewRatings(String id) {
+    final p = poems[id]!;
+    final load = _loadExcluding({id});
+    return {
+      for (final r in Rating.values) r: Scheduler.applyRating(stage: p.stage, rating: r, today: today, load: load, perDay: settings.perDay)
+    };
+  }
+
+  /// Import en lot de poèmes déjà connus : intervalle initial selon le niveau, dates étalées.
+  int importKnown(List<ImportItem> items) {
+    final fresh = items.where((i) => !poems.containsKey(i.poem.page)).toList();
+    if (fresh.isEmpty) return 0;
+    final load = _loadExcluding({});
+    final plan = Scheduler.planImport(
+      items: [for (final i in fresh) ImportRequest(i.poem.page, i.level)],
+      today: today,
+      load: load,
+      perDay: settings.perDay,
+    );
+    for (var k = 0; k < fresh.length; k++) {
+      final it = fresh[k];
+      final e = _fromParsed(it.poem, PoemStatus.known)
+        ..level = it.level
+        ..stage = plan[k].stage
+        ..nextDue = plan[k].nextDue
+        ..lastGap = Scheduler.gapForStage(plan[k].stage);
+      poems[e.id] = e;
+      suggestionsSeen.add(e.id);
+      _enqueueEvent('known', e);
+      unawaited(fetchComment(e));
+    }
+    _changed();
+    unawaited(syncNow());
+    return fresh.length;
+  }
+
+  /// Convertit un poème « à apprendre » en poème « déjà connu ».
+  void markKnown(String id, KnownLevel level) {
+    final p = poems[id];
+    if (p == null || p.status == PoemStatus.known) return;
+    final load = _loadExcluding({id});
+    final plan = Scheduler.planImport(items: [ImportRequest(id, level)], today: today, load: load, perDay: settings.perDay).single;
+    p.status = PoemStatus.known;
+    p.level = level;
+    p.stage = plan.stage;
+    p.nextDue = plan.nextDue;
+    p.lastGap = Scheduler.gapForStage(plan.stage);
+    p.learnedOn = null;
+    _enqueueEvent('known', p);
+    _changed();
+    unawaited(syncNow());
+  }
+
+  void remove(String id) {
+    poems.remove(id);
+    suggestionCards = suggestionCards.toList();
+    _changed();
+    unawaited(syncNow());
+  }
+
+  void updateSettings(void Function(AppSettings s) f) {
+    f(settings);
+    _changed();
+  }
+
+  // ------------------------------------------------------------ suggestions
+
+  Set<String> get _excluded => {...poems.keys, ...suggestionsSeen};
+
+  /// Charge (ou recharge) 3 suggestions. [more] : les cartes affichées sont écartées.
+  Future<void> loadSuggestions({bool more = false}) async {
+    if (suggestionsLoading) return;
+    suggestionsLoading = true;
+    suggestionsError = null;
+    if (more) {
+      suggestionsSeen.addAll(suggestionCards.map((c) => c.page));
+      suggestionsSeen.addAll(currentSuggestions);
+      suggestionCards = [];
+      currentSuggestions = [];
+    }
+    notifyListeners();
+    try {
+      if (suggestionCards.isEmpty && currentSuggestions.isNotEmpty) {
+        final cards = <ParsedPoem>[];
+        for (final id in currentSuggestions) {
+          if (poems.containsKey(id)) continue;
+          try {
+            cards.add(await wiki.fetchPoem(id));
+          } on WikisourceException catch (e) {
+            if (e.offline) rethrow;
+          }
+        }
+        suggestionCards = cards;
+      }
+      if (suggestionCards.length < 3) {
+        final extra = await _picker.pick3(wiki, excluded: {..._excluded, ...suggestionCards.map((c) => c.page)}, count: 3 - suggestionCards.length);
+        suggestionCards = [...suggestionCards, ...extra];
+      }
+      currentSuggestions = suggestionCards.map((c) => c.page).toList();
+      if (suggestionCards.isEmpty) suggestionsError = 'Plus de suggestions disponibles : utilise la recherche.';
+    } on WikisourceException catch (e) {
+      suggestionsError = e.message;
+    } finally {
+      suggestionsLoading = false;
+      _changed(reschedule: false);
+    }
+  }
+
+  // ------------------------------------------------------------ commentaires IA
+
+  Future<void> fetchComment(PoemEntry p) async {
+    final s = social;
+    if (s == null || p.comment != null) return;
+    try {
+      final c = await s.comment(
+        poemKey: p.id,
+        title: p.title,
+        poet: p.poet,
+        collection: p.collection,
+        excerpt: p.lines.take(24).join('\n'),
+      );
+      if (c != null) {
+        p.comment = PoemComment(context: c.context, figures: c.figures);
+        _changed(reschedule: false);
+      }
+    } on SocialException catch (_) {
+      // pas de serveur ou pas d'IA : on réessaiera à la prochaine synchro
+    }
+  }
+
+  // ------------------------------------------------------------ amis / synchro
+
+  void _enqueueEvent(String type, PoemEntry p, {Rating? rating}) {
+    if (social == null) return;
+    final t = ymd(today);
+    final id = type == 'review' ? 'review:${p.id}:$t:${p.reviewCount}' : '$type:${p.id}';
+    if (pendingEvents.any((e) => e['client_id'] == id)) return;
+    pendingEvents.add({
+      'client_id': id.length > 64 ? id.substring(0, 64) : id,
+      'type': type,
+      'poem_key': p.id,
+      'poem_title': p.title,
+      'poet': p.poet,
+      if (rating != null) 'rating': rating.code,
+      'day': t,
+    });
+  }
+
+  Map<String, dynamic> statsJson() {
+    final s = score;
+    return {
+      'poems_count': s.poems,
+      'known_count': s.known,
+      'verses': s.verses,
+      'words': s.words,
+      'score': double.parse(s.score.toStringAsFixed(1)),
+    };
+  }
+
+  Future<bool> syncNow() async {
+    final s = social;
+    if (s == null || syncing) return false;
+    syncing = true;
+    syncError = null;
+    final sent = List<Map<String, dynamic>>.from(pendingEvents);
+    try {
+      for (var i = 0; i < sent.length || i == 0; i += 400) {
+        final chunk = sent.skip(i).take(400).toList();
+        await s.sync(statsJson(), chunk);
+        pendingEvents.removeWhere((e) => chunk.contains(e));
+        if (sent.isEmpty) break;
+      }
+      lastSync = clock();
+      for (final p in poems.values.where((p) => p.comment == null).take(5)) {
+        await fetchComment(p);
+      }
+      return true;
+    } on SocialException catch (e) {
+      syncError = e.message;
+      if (e.unauthorized) syncError = 'Session expirée : reconnecte-toi dans les réglages.';
+      return false;
+    } finally {
+      syncing = false;
+      _changed(reschedule: false);
+    }
+  }
+
+  /// Rejoint le serveur (pseudo + code d'invitation) et envoie l'historique existant.
+  Future<void> connect(String url, String pseudo, String code) async {
+    final client = SocialClient(baseUrl: normalizeServerUrl(url));
+    await client.health();
+    final token = await client.register(pseudo.trim(), code.trim());
+    settings
+      ..serverUrl = normalizeServerUrl(url)
+      ..token = token
+      ..pseudo = pseudo.trim();
+    social?.dispose();
+    social = client;
+    // historique existant -> événements (idempotents côté serveur)
+    for (final p in poems.values) {
+      if (p.status == PoemStatus.learned) _enqueueEvent('learned', p);
+      if (p.status == PoemStatus.known) _enqueueEvent('known', p);
+    }
+    _changed(reschedule: false);
+    await syncNow();
+  }
+
+  Future<void> disconnect() async {
+    social?.dispose();
+    social = null;
+    settings
+      ..serverUrl = null
+      ..token = null
+      ..pseudo = null;
+    pendingEvents.clear();
+    _changed(reschedule: false);
+  }
+
+  // ------------------------------------------------------------ rappels
+
+  List<Reminder> buildReminders({int days = 21}) {
+    final out = <Reminder>[];
+    final now = clock();
+    final act = active;
+    for (var i = 0; i < days; i++) {
+      final day = addDays(today, i);
+      final when = DateTime(day.year, day.month, day.day, settings.reminderHour, settings.reminderMinute);
+      if (!when.isAfter(now)) continue;
+      final due = act.where((p) => p.nextDue != null && !dateOnly(p.nextDue!).isAfter(day)).toList()
+        ..sort((a, b) => a.nextDue!.compareTo(b.nextDue!));
+      final l = lastLearnedOn;
+      final newDue = l == null || !addDays(l, settings.newPoemEveryDays).isAfter(day);
+      if (due.isEmpty && !(newDue && i == 0)) continue;
+      final titles = due.map((p) => p.title).toList();
+      final shown = titles.take(3).join(', ');
+      final rest = titles.length - 3;
+      final parts = <String>[];
+      if (due.isNotEmpty) parts.add('À réciter : $shown${rest > 0 ? ' et $rest autre${rest > 1 ? 's' : ''}' : ''}.');
+      if (newDue && i == 0) parts.add("C'est le moment d'apprendre un nouveau poème.");
+      out.add(Reminder(when, due.isEmpty ? 'Un nouveau poème ?' : 'Poème du jour', parts.join(' ')));
+    }
+    return out;
+  }
+
+  Future<int> rescheduleNotifications() async {
+    final n = notifier;
+    if (n == null) return 0;
+    try {
+      if (!settings.notifications) {
+        await n.cancelAll();
+        return 0;
+      }
+      return await n.scheduleAll(buildReminders());
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  // ------------------------------------------------------------ mises à jour
+
+  Future<void> checkForUpdate() async {
+    final u = updater;
+    if (u == null) return;
+    try {
+      availableUpdate = await u.check();
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _saveTimer?.cancel();
+    super.dispose();
+  }
+}

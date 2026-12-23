@@ -1,0 +1,195 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../core/dates.dart';
+import '../core/scheduler.dart';
+import '../models/poem.dart';
+import '../services/poem_parser.dart';
+import '../services/wikisource.dart';
+import '../state/app_state.dart';
+import 'poem_screen.dart';
+
+class SectionTitle extends StatelessWidget {
+  final String text;
+  final Widget? trailing;
+  const SectionTitle(this.text, {super.key, this.trailing});
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 22, 4, 8),
+        child: Row(children: [
+          Expanded(child: Text(text, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700))),
+          if (trailing != null) trailing!,
+        ]),
+      );
+}
+
+class StrengthBar extends StatelessWidget {
+  final double value;
+  const StrengthBar(this.value, {super.key});
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(4),
+      child: LinearProgressIndicator(value: value.clamp(0, 1), minHeight: 5, backgroundColor: c.outlineVariant, color: c.primary),
+    );
+  }
+}
+
+/// Texte d'un poème : strophes espacées, vers alignés à gauche.
+class PoemText extends StatelessWidget {
+  final List<String> lines;
+  final double size;
+  const PoemText(this.lines, {super.key, this.size = 20});
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodyLarge?.copyWith(fontSize: size, height: 1.45);
+    final stanzas = <List<String>>[];
+    var cur = <String>[];
+    for (final l in lines) {
+      if (l.trim().isEmpty) {
+        if (cur.isNotEmpty) stanzas.add(cur);
+        cur = [];
+      } else {
+        cur.add(l);
+      }
+    }
+    if (cur.isNotEmpty) stanzas.add(cur);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final s in stanzas)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 18),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [for (final l in s) Text(l, style: style)]),
+          ),
+      ],
+    );
+  }
+}
+
+String statusLabel(PoemEntry p) => switch (p.status) {
+      PoemStatus.queued => 'À apprendre',
+      PoemStatus.learned => 'Appris',
+      PoemStatus.known => 'Déjà connu',
+    };
+
+/// Ligne de poème de la liste personnelle.
+class MyPoemTile extends StatelessWidget {
+  final PoemEntry poem;
+  final String? trailingText;
+  final VoidCallback? onTap;
+  const MyPoemTile({super.key, required this.poem, this.trailingText, this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final st = context.watch<AppState>();
+    final t = Theme.of(context).textTheme;
+    final sub = [if (poem.poet.isNotEmpty) poem.poet, if (poem.collection.isNotEmpty) poem.collection].join(' · ');
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap ?? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PoemScreen(id: poem.id))),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(poem.title, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w700), maxLines: 2, overflow: TextOverflow.ellipsis),
+                if (sub.isNotEmpty) Text(sub, style: t.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.secondary), maxLines: 1, overflow: TextOverflow.ellipsis),
+                const SizedBox(height: 6),
+                if (poem.isActive) StrengthBar(st.strengthOf(poem)) else Text('${poem.verses} vers · à apprendre', style: t.bodySmall),
+              ]),
+            ),
+            if (trailingText != null) ...[const SizedBox(width: 12), Text(trailingText!, style: t.bodyMedium, textAlign: TextAlign.right)],
+            const SizedBox(width: 4),
+            Icon(Icons.chevron_right, color: Theme.of(context).colorScheme.outline),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Niveau d'un poème déjà su (bottom sheet) — renvoie null si annulé.
+Future<KnownLevel?> pickKnownLevel(BuildContext context, {String? title}) {
+  return showModalBottomSheet<KnownLevel>(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title ?? 'À quel point le connais-tu ?', style: Theme.of(ctx).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          Text('Cela fixe la première date de révision.', style: Theme.of(ctx).textTheme.bodyMedium),
+          const SizedBox(height: 12),
+          for (final (l, d) in [
+            (KnownLevel.fragile, 'Je butte encore : à revoir dans les tout prochains jours'),
+            (KnownLevel.moyen, 'Je le sais avec quelques hésitations'),
+            (KnownLevel.bien, 'Je le récite sans problème'),
+          ])
+            Card(
+              child: ListTile(
+                title: Text(l.label, style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text(d),
+                onTap: () => Navigator.pop(ctx, l),
+              ),
+            ),
+        ]),
+      ),
+    ),
+  );
+}
+
+/// Récupère le texte d'une page (avec indicateur) ; null + message en cas d'erreur.
+Future<ParsedPoem?> loadParsed(BuildContext context, String page) async {
+  final wiki = context.read<AppState>().wiki;
+  final cached = wiki.cached(page);
+  if (cached != null) return cached;
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    return await wiki.fetchPoem(page);
+  } on WikisourceException catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    return null;
+  }
+}
+
+/// Ajout rapide : 1 tap = « à apprendre » ; 2e tap possible = « je le connais déjà ».
+Future<void> quickAdd(BuildContext context, {required String page, ParsedPoem? parsed}) async {
+  final st = context.read<AppState>();
+  final messenger = ScaffoldMessenger.of(context);
+  final p = parsed ?? await loadParsed(context, page);
+  if (p == null) return;
+  if (st.has(p.page)) {
+    messenger.showSnackBar(const SnackBar(content: Text('Ce poème est déjà dans ta liste.')));
+    return;
+  }
+  st.addQueued(p);
+  messenger.hideCurrentSnackBar();
+  messenger.showSnackBar(SnackBar(
+    content: Text('« ${p.title} » ajouté à apprendre'),
+    duration: const Duration(seconds: 6),
+    action: SnackBarAction(
+      label: 'Déjà connu ?',
+      onPressed: () async {
+        final lvl = await pickKnownLevel(navigatorKey.currentContext!);
+        if (lvl != null) {
+          st.markKnown(p.page, lvl);
+          messenger.showSnackBar(SnackBar(content: Text('« ${p.title} » marqué comme déjà connu (${lvl.label.toLowerCase()})')));
+        }
+      },
+    ),
+  ));
+}
+
+final navigatorKey = GlobalKey<NavigatorState>();
+
+String nextDueLabel(PoemEntry p, DateTime today) {
+  if (p.nextDue == null) return '';
+  final n = daysBetween(today, p.nextDue!);
+  if (n < 0) return 'en retard (${-n} j)';
+  if (n == 0) return "aujourd'hui";
+  if (n == 1) return 'demain';
+  return 'dans $n j';
+}

@@ -1,0 +1,20 @@
+services:
+  poeme:
+    build: .
+    image: poeme-server:latest
+    container_name: poeme-server
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      TZ: Europe/Paris
+      # Facultatif : code d'invitation fixe (sinon généré au 1er démarrage, visible dans les logs)
+      INVITE_CODE: "${INVITE_CODE:-}"
+      # Facultatif : commentaires générés par l'IA (sans clé, l'appli fonctionne sans commentaire)
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      MAX_USERS: "${MAX_USERS:-10}"
+    volumes:
+      - poeme-data:/data
+
+volumes:
+  poeme-data:

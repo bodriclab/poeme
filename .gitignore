@@ -1,0 +1,19 @@
+# secrets & signature — ne jamais versionner
+*.jks
+*.keystore
+key.properties
+.env
+# build / caches
+build/
+.dart_tool/
+.gradle/
+.idea/
+local.properties
+**/__pycache__/
+.pytest_cache/
+server/.venv/
+server/data/
+research/
+tools/resolve.log
+tools/build.log
+emu/

@@ -1,0 +1,81 @@
+name: Release APK
+
+# Publier une version : voir README (« Publier une nouvelle version »).
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vérifier que le tag correspond à la version de pubspec.yaml
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          PUB="$(grep -E '^version:' pubspec.yaml | sed -E 's/version:\s*([0-9.]+).*/\1/')"
+          echo "tag=$TAG pubspec=$PUB"
+          if [ "$TAG" != "$PUB" ]; then
+            echo "::error::Le tag v$TAG ne correspond pas à pubspec.yaml (version $PUB). Mets à jour pubspec.yaml puis recrée le tag."
+            exit 1
+          fi
+          echo "VERSION=$TAG" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.7'
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Tests
+        run: flutter test
+
+      - name: Clé de signature (secrets GitHub Actions)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Secret KEYSTORE_BASE64 manquant : l'APK ne pourrait pas se mettre à jour par-dessus la version précédente."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/poeme-release.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/poeme-release.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyPassword=$KEY_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+          } > android/key.properties
+
+      - name: Construire l'APK de release
+        run: |
+          flutter build apk --release \
+            --target-platform android-arm64,android-arm \
+            --build-name "$VERSION" --build-number "$GITHUB_RUN_NUMBER"
+          cp build/app/outputs/flutter-apk/app-release.apk "poeme-$VERSION.apk"
+
+      - name: Empreinte de la signature
+        run: |
+          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "poeme-$VERSION.apk" | grep -E "SHA-256|Verifies" || true
+
+      - name: Publier la release GitHub
+        uses: softprops/action-gh-release@v2
+        with:
+          files: app/poeme-${{ env.VERSION }}.apk
+          generate_release_notes: true
