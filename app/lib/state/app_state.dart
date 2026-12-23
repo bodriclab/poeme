@@ -11,6 +11,7 @@ import '../models/poem.dart';
 import '../services/notifications.dart';
 import '../services/poem_parser.dart';
 import '../services/social.dart';
+import '../services/spelling.dart';
 import '../services/store.dart';
 import '../services/suggestions.dart';
 import '../services/updater.dart';
@@ -35,7 +36,8 @@ class AppSettings {
   String? draftUrl;
   String? draftPseudo;
   String? draftCode;
-  int maxGrade = -1; // plus haut grade déjà atteint (pour n'annoncer chaque grade qu'une fois)
+  int maxGrade = -1;
+  bool modernSpelling = true; // moderniser l'orthographe ancienne à l'affichage // plus haut grade déjà atteint (pour n'annoncer chaque grade qu'une fois)
 
   Map<String, dynamic> toJson() => {
         'reminderHour': reminderHour,
@@ -52,6 +54,7 @@ class AppSettings {
         'draftPseudo': draftPseudo,
         'draftCode': draftCode,
         'maxGrade': maxGrade,
+        'modernSpelling': modernSpelling,
       };
 
   static AppSettings fromJson(Map<String, dynamic>? j) {
@@ -71,6 +74,7 @@ class AppSettings {
     s.draftPseudo = j['draftPseudo'] as String?;
     s.draftCode = j['draftCode'] as String?;
     s.maxGrade = j['maxGrade'] as int? ?? -1;
+    s.modernSpelling = j['modernSpelling'] as bool? ?? true;
     return s;
   }
 }
@@ -138,6 +142,39 @@ class AppState extends ChangeNotifier {
     }
     return changed;
   }
+
+  /// Poètes nés à partir de 1820 (Baudelaire, Verlaine…) : textes du XIXe/XXe siècle, jamais modernisés.
+  static const modernEraBirthYear = 1820;
+
+  int? _birthYearOf(String poet) {
+    final k = foldKey(poet);
+    if (k.isEmpty) return null;
+    for (final p in catalog.poets) {
+      if (foldKey(p.name) == k) return p.birthYear;
+    }
+    // « Victor Hugo », « Hugo »…
+    for (final p in catalog.poets) {
+      final last = foldKey(p.name).split(' ').last;
+      if (last.length > 3 && k.split(' ').contains(last)) return p.birthYear;
+    }
+    return null;
+  }
+
+  /// Le poème peut-il être modernisé ? (poète antérieur au XIXe siècle, ou inconnu du catalogue)
+  bool canModernize(String poet) {
+    final y = _birthYearOf(poet);
+    return y == null || y < modernEraBirthYear;
+  }
+
+  /// Texte à afficher : orthographe moderne si activé et si le poème est ancien.
+  List<String> displayLines(List<String> lines, String poet, {bool original = false}) {
+    if (original || !settings.modernSpelling || !canModernize(poet)) return lines;
+    return modernizeLines(lines);
+  }
+
+  /// Le texte a-t-il une orthographe d'origine différente de celle affichée ?
+  bool hasOriginalSpelling(List<String> lines, String poet) =>
+      canModernize(poet) && wouldModernize(lines);
 
   void _loadConnectFields() {
     _syncingFields = true;

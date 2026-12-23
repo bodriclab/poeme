@@ -136,6 +136,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             },
           ),
         ],
+        header('Texte des poèmes'),
+        SwitchListTile(
+          title: const Text('Orthographe moderne'),
+          subtitle: const Text("Modernise l'orthographe ancienne des poèmes d'avant 1835 (celuy → celui, estoit → était…). L'original reste disponible dans la fiche du poème."),
+          value: s.modernSpelling,
+          onChanged: (v) => st.updateSettings((x) => x.modernSpelling = v),
+        ),
         header('Application'),
         ListTile(
           leading: const Icon(Icons.system_update_alt),

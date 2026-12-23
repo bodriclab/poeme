@@ -74,12 +74,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
           const SizedBox(height: 8),
           for (final p in st.queued)
             Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                MyPoemTile(poem: p, trailingText: '${p.verses} vers'),
-                const SizedBox(height: 6),
-                LearnedButton(poem: p, compact: true),
-              ]),
+              padding: const EdgeInsets.only(bottom: 14),
+              child: QueuedPoemCard(poem: p),
             ),
         ],
       ]),

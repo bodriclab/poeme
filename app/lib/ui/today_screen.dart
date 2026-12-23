@@ -71,12 +71,8 @@ class TodayScreen extends StatelessWidget {
           Padding(padding: const EdgeInsets.only(left: 4, bottom: 6), child: Text('Dans ta liste « à apprendre » :', style: t.bodyLarge)),
           for (final p in queued)
             Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                MyPoemTile(poem: p, trailingText: '${p.verses} vers', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PoemScreen(id: p.id)))),
-                const SizedBox(height: 6),
-                LearnedButton(poem: p, compact: true),
-              ]),
+              padding: const EdgeInsets.only(bottom: 14),
+              child: QueuedPoemCard(poem: p, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PoemScreen(id: p.id)))),
             ),
           Padding(padding: const EdgeInsets.only(left: 4, bottom: 8), child: Text("Lis le poème, puis appuie sur « J'ai appris ce poème » : les révisions (demain, J+3, J+7…) apparaissent alors ici et dans le calendrier.", style: t.bodyMedium?.copyWith(color: cs.secondary))),
         ],

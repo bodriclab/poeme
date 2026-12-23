@@ -56,7 +56,7 @@ class _ReciteScreenState extends State<ReciteScreen> {
           const SizedBox(height: 10),
           FilledButton.icon(icon: const Icon(Icons.visibility_outlined), label: const Text('Voir le texte'), onPressed: () => setState(() => revealed = true)),
         ] else ...[
-          PoemText(p.lines, size: 20),
+          PoemText(st.displayLines(p.lines, p.poet), size: 20),
           const Divider(),
           const SizedBox(height: 14),
           Text('Comment était ta récitation ?', style: t.titleLarge?.copyWith(fontWeight: FontWeight.w700)),

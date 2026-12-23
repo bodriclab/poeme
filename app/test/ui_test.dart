@@ -1,9 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
+import 'package:flutter/rendering.dart';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show FontLoader;
+import 'package:flutter/services.dart' show FontLoader, MethodChannel;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -14,6 +16,11 @@ import 'package:poeme/services/social.dart';
 import 'package:poeme/services/store.dart';
 import 'package:poeme/services/notifications.dart';
 import 'package:poeme/services/wikisource.dart';
+import 'package:poeme/services/poem_parser.dart';
+import 'package:poeme/services/spelling.dart';
+import 'package:poeme/ui/widgets.dart';
+import 'package:poeme/ui/poem_screen.dart';
+import 'package:poeme/models/poem.dart';
 import 'package:poeme/state/app_state.dart';
 import 'package:provider/provider.dart';
 
@@ -101,6 +108,19 @@ Future<void> loadFonts() async {
   await loader.load();
 }
 
+
+/// Capture l'écran dans test/goldens/nom.png (vérification visuelle, sans comparaison stricte :
+/// les suggestions du bas de l'accueil sont tirées au hasard).
+Future<void> saveShot(WidgetTester tester, String name) async {
+  final boundary = tester.renderObject<RenderRepaintBoundary>(find.byType(RepaintBoundary).first);
+  await tester.runAsync(() async {
+    final img = await boundary.toImage(pixelRatio: 2);
+    final data = await img.toByteData(format: ui.ImageByteFormat.png);
+    Directory('test/goldens').createSync(recursive: true);
+    File('test/goldens/$name.png').writeAsBytesSync(data!.buffer.asUint8List());
+  });
+}
+
 void uiTest(String name, Future<void> Function(WidgetTester) body) {
   testWidgets(name, (tester) async {
     await body(tester);
@@ -110,6 +130,11 @@ void uiTest(String name, Future<void> Function(WidgetTester) body) {
 
 void main() {
   setUpAll(loadFonts);
+  setUp(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('dev.fluttercommunity.plus/package_info'),
+        (call) async => <String, dynamic>{'appName': 'Poème', 'packageName': 'fr.bodriclab.poeme', 'version': '0.2.1', 'buildNumber': '6'});
+  });
   uiTest('accueil : barre de navigation visible avec les 5 onglets, aucune erreur', (tester) async {
     await pumpApp(tester);
     for (final l in ["Aujourd'hui", 'Poèmes', 'Ajouter', 'Amis', 'Réglages']) {
@@ -462,5 +487,97 @@ void main() {
     final w = readableError(FlutterErrorDetails(exception: 'boum'));
     await tester.pumpWidget(MaterialApp(home: w));
     expect(find.textContaining('boum'), findsOneWidget);
+  });
+
+  uiTest('accueil : bouton « J’ai appris ce poème » dans la carte du poème, capture', (tester) async {
+    final (st, _) = await pumpApp(tester);
+    ParsedPoem mk(String page, String title, String poet, String coll, int verses) =>
+        ParsedPoem(page: page, title: title, poet: poet, collection: coll, lines: [for (var i = 0; i < verses; i++) 'vers $i']);
+    st.addQueued(mk('p1', 'Les Djinns', 'Victor Hugo', 'Les Orientales', 126));
+    st.addQueued(mk('p2', 'Le Héron', 'Jean de La Fontaine', 'Fables', 34));
+    st.addQueued(mk('p3', 'Un amas confus de maisons', 'Charles Asselineau', 'Le Livre des sonnets', 14));
+    await tester.pumpAndSettle();
+    final cards = find.byType(QueuedPoemCard, skipOffstage: false);
+    expect(cards, findsNWidgets(3));
+    // chaque bouton est à l'intérieur de la carte de SON poème
+    for (var i = 0; i < 3; i++) {
+      final card = tester.getRect(cards.at(i));
+      final btn = tester.getRect(find.descendant(of: cards.at(i), matching: find.byType(LearnedButton, skipOffstage: false)));
+      expect(btn.top >= card.top && btn.bottom <= card.bottom, isTrue, reason: 'bouton $i dans sa carte');
+      expect(btn.left >= card.left && btn.right <= card.right, isTrue);
+      // le titre du poème est au-dessus du bouton, dans la même carte
+      final title = tester.getRect(find.descendant(of: cards.at(i), matching: find.byType(Text, skipOffstage: false)).first);
+      expect(title.bottom <= btn.top, isTrue);
+      if (i < 2) {
+        final next = tester.getRect(cards.at(i + 1));
+        // espace net entre le bas de la carte et la carte suivante
+        expect(next.top - card.bottom >= 10, isTrue, reason: 'espace entre cartes');
+      }
+    }
+    await saveShot(tester, 'accueil_a_apprendre');
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -420));
+    await tester.pumpAndSettle();
+    await saveShot(tester, 'accueil_a_apprendre_suite');
+  });
+
+  uiTest('calendrier : bouton « J’ai appris » dans la carte du poème', (tester) async {
+    final (st, _) = await pumpApp(tester);
+    ParsedPoem mk(String page, String title) => ParsedPoem(page: page, title: title, poet: 'Victor Hugo', collection: 'X', lines: ['a', 'b']);
+    st.addQueued(mk('p1', 'Les Djinns'));
+    st.addQueued(mk('p2', 'Le Héron'));
+    await tester.pumpAndSettle();
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('dev.fluttercommunity.plus/package_info'), (call) async => <String, dynamic>{'appName': 'Poème', 'packageName': 'fr.bodriclab.poeme', 'version': '0.2.1', 'buildNumber': '6'});
+    await tester.tap(find.byTooltip('Calendrier'));
+    await tester.pumpAndSettle();
+    final cards = find.byType(QueuedPoemCard);
+    await tester.scrollUntilVisible(cards.last, 200, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    expect(cards, findsNWidgets(2));
+    for (var i = 0; i < 2; i++) {
+      final card = tester.getRect(cards.at(i));
+      final btn = tester.getRect(find.descendant(of: cards.at(i), matching: find.byType(LearnedButton, skipOffstage: false)));
+      expect(btn.bottom <= card.bottom && btn.top >= card.top, isTrue);
+    }
+    await saveShot(tester, 'calendrier_a_apprendre');
+    // le bouton marque bien le bon poème
+    await tester.tap(find.descendant(of: cards.at(1), matching: find.byType(LearnedButton, skipOffstage: false)));
+    await tester.pumpAndSettle();
+    expect(st.poem('p2')!.status, PoemStatus.learned);
+    expect(st.poem('p1')!.status, PoemStatus.queued);
+  });
+
+  uiTest('fiche poème : orthographe moderne, voir l’orthographe d’origine, réglage', (tester) async {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('dev.fluttercommunity.plus/package_info'), (call) async => <String, dynamic>{'appName': 'Poème', 'packageName': 'fr.bodriclab.poeme', 'version': '0.2.1', 'buildNumber': '6'});
+    final (st, _) = await pumpApp(tester);
+    await tester.runAsync(() async {
+      final gz = File('assets/lexicon/fr_words.txt.gz').readAsBytesSync();
+      setLexicon(utf8.decode(gzip.decode(gz)).split('\n'));
+    });
+    final p = parsePoemHtml(File('test/fixtures/marbeuf_mer.html').readAsStringSync(),
+        'Recueil des vers de Pierre de Marbeuf (A. Héron)/« Et la mer et l’amour ont l’amer pour partage »');
+    st.addQueued(p);
+    await tester.pumpAndSettle();
+    final nav = Navigator.of(tester.element(find.byType(NavigationBar)));
+    nav.push(MaterialPageRoute(builder: (_) => PoemScreen(id: p.page)));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Celui qui craint les eaux'), findsOneWidget);
+    expect(find.textContaining('Celuy'), findsNothing);
+    await tester.scrollUntilVisible(find.text('Voir l’orthographe d’origine'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    await saveShot(tester, 'fiche_marbeuf_moderne');
+    await tester.tap(find.text('Voir l’orthographe d’origine'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Celuy qui craint les eaux'), findsOneWidget);
+    expect(find.text('Voir l’orthographe moderne'), findsOneWidget);
+    await tester.tap(find.text('Voir l’orthographe moderne'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Celui qui craint les eaux'), findsOneWidget);
+    // réglage désactivé : original
+    st.updateSettings((x) => x.modernSpelling = false);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Celuy qui craint les eaux'), findsOneWidget);
+    expect(find.text('Voir l’orthographe d’origine'), findsNothing);
   });
 }

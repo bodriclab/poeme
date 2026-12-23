@@ -110,6 +110,53 @@ class MyPoemTile extends StatelessWidget {
   }
 }
 
+/// Carte d'un poème « à apprendre » : le bouton « J'ai appris ce poème » est DANS la carte,
+/// sous un filet discret, pour qu'il soit sans ambiguïté rattaché à ce poème.
+class QueuedPoemCard extends StatelessWidget {
+  final PoemEntry poem;
+  final VoidCallback? onTap;
+  const QueuedPoemCard({super.key, required this.poem, this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    final sub = [if (poem.poet.isNotEmpty) poem.poet, if (poem.collection.isNotEmpty) poem.collection].join(' · ');
+    void open() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PoemScreen(id: poem.id)));
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Semantics(
+          button: true,
+          label: '${poem.title} : ouvrir le poème',
+          child: InkWell(
+            onTap: onTap ?? open,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(poem.title, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w700), maxLines: 2, overflow: TextOverflow.ellipsis),
+                    if (sub.isNotEmpty) Text(sub, style: t.bodyMedium?.copyWith(color: cs.secondary), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    const SizedBox(height: 6),
+                    Text('${poem.verses} vers · à apprendre', style: t.bodySmall),
+                  ]),
+                ),
+                const SizedBox(width: 4),
+                Icon(Icons.chevron_right, color: cs.outline),
+              ]),
+            ),
+          ),
+        ),
+        Divider(height: 1, thickness: 1, color: cs.outlineVariant),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+          child: LearnedButton(poem: poem, compact: true),
+        ),
+      ]),
+    );
+  }
+}
+
 /// Niveau d'un poème déjà su (bottom sheet) — renvoie null si annulé.
 Future<KnownLevel?> pickKnownLevel(BuildContext context, {String? title}) {
   return showModalBottomSheet<KnownLevel>(

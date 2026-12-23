@@ -21,13 +21,17 @@ class PoemScreen extends StatefulWidget {
 
 class _PoemScreenState extends State<PoemScreen> {
   double size = 21;
+  bool showOriginal = false;
 
   @override
   Widget build(BuildContext context) {
     final st = context.watch<AppState>();
     final String pid = widget.id ?? widget.preview!.page;
     final entry = st.poem(pid);
-    final lines = entry?.lines ?? widget.preview!.lines;
+    final sourceLines = entry?.lines ?? widget.preview!.lines;
+    final poetName = entry?.poet ?? widget.preview!.poet;
+    final hasOriginal = st.hasOriginalSpelling(sourceLines, poetName);
+    final lines = st.displayLines(sourceLines, poetName, original: showOriginal || !st.settings.modernSpelling);
     final title = entry?.title ?? widget.preview!.title;
     final poet = entry?.poet ?? widget.preview!.poet;
     final collection = entry?.collection ?? widget.preview!.collection;
@@ -40,7 +44,7 @@ class _PoemScreenState extends State<PoemScreen> {
         actions: [
           IconButton(tooltip: 'Texte plus petit', icon: const Icon(Icons.text_decrease), onPressed: () => setState(() => size = (size - 2).clamp(15, 32))),
           IconButton(tooltip: 'Texte plus grand', icon: const Icon(Icons.text_increase), onPressed: () => setState(() => size = (size + 2).clamp(15, 32))),
-          if (entry != null)
+          if (entry != null || hasOriginal)
             PopupMenuButton<String>(
               onSelected: (v) async {
                 if (v == 'remove') {
@@ -56,17 +60,21 @@ class _PoemScreenState extends State<PoemScreen> {
                     ),
                   );
                   if (ok == true && context.mounted) {
-                    st.remove(entry.id);
+                    st.remove(entry!.id);
                     Navigator.pop(context);
                   }
+                } else if (v == 'original') {
+                  setState(() => showOriginal = !showOriginal);
                 } else if (v == 'source') {
-                  await Clipboard.setData(ClipboardData(text: entry.sourceUrl));
+                  await Clipboard.setData(ClipboardData(text: entry!.sourceUrl));
                   if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Lien Wikisource copié')));
                 }
               },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'source', child: Text('Copier le lien Wikisource')),
-                PopupMenuItem(value: 'remove', child: Text('Retirer de ma liste')),
+              itemBuilder: (_) => [
+                if (hasOriginal && st.settings.modernSpelling)
+                  PopupMenuItem(value: 'original', child: Text(showOriginal ? 'Voir l’orthographe moderne' : 'Voir l’orthographe d’origine')),
+                if (entry != null) const PopupMenuItem(value: 'source', child: Text('Copier le lien Wikisource')),
+                if (entry != null) const PopupMenuItem(value: 'remove', child: Text('Retirer de ma liste')),
               ],
             ),
         ],
@@ -99,6 +107,20 @@ class _PoemScreenState extends State<PoemScreen> {
           Divider(color: cs.outlineVariant),
           const SizedBox(height: 18),
           PoemText(lines, size: size),
+          if (hasOriginal && st.settings.modernSpelling)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                icon: Icon(showOriginal ? Icons.auto_fix_high : Icons.history_edu_outlined),
+                label: Text(showOriginal ? 'Voir l’orthographe moderne' : 'Voir l’orthographe d’origine'),
+                onPressed: () => setState(() => showOriginal = !showOriginal),
+              ),
+            ),
+          if (hasOriginal && !st.settings.modernSpelling)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text('Orthographe d’origine (modernisation désactivée dans les réglages).', style: t.bodySmall?.copyWith(color: cs.secondary)),
+            ),
           Divider(color: cs.outlineVariant),
           _CommentCard(entry: entry, serverConnected: st.social != null),
           if (entry != null && entry.history.isNotEmpty) ...[

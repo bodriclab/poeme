@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import 'models/catalog.dart';
 import 'services/notifications.dart';
+import 'services/spelling.dart';
 import 'services/store.dart';
 import 'services/updater.dart';
 import 'state/app_state.dart';
@@ -35,6 +36,7 @@ Future<void> main() async {
     return true;
   };
   final catalog = await Catalog.load();
+  await loadLexicon();
   final notifier = NotificationService();
   final state = AppState(store: await Store.open(), notifier: notifier, updater: Updater(), catalog: catalog);
   await state.load();
