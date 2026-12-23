@@ -9,5 +9,5 @@
 - [x] Amis (client serveur, sync, fil, classement, défis)
 - [x] CI/release (GitHub Actions, keystore en secrets, mise à jour en un clic)
 - [x] README racine + server/README
-- [ ] Dépôt public, tag v0.1.0, Release avec APK (voir statut final)
+- [x] Dépôt public, tags v0.1.0 puis v0.1.1 (correctif localisation française)
 - [ ] Non vérifié : exécution sur vrai téléphone, notifications reçues, installation de mise à jour, build Docker

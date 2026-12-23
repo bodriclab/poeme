@@ -20,7 +20,8 @@ ThemeData buildTheme(Brightness b) {
     outlineVariant: dark ? const Color(0xFF4A4036) : const Color(0xFFD9CFB6),
     secondary: dark ? const Color(0xFFB9A98C) : const Color(0xFF6B5B45),
   );
-  final base = ThemeData(brightness: b, colorScheme: scheme, useMaterial3: true, fontFamily: kFont);
+  // localize() donne des tailles de police au textTheme (sinon fontSizeFactor échoue).
+  final base = ThemeData.localize(ThemeData(brightness: b, colorScheme: scheme, useMaterial3: true, fontFamily: kFont), Typography.englishLike2021);
   final text = base.textTheme.apply(fontFamily: kFont, bodyColor: ink, displayColor: ink, fontSizeFactor: 1.12);
   return base.copyWith(
     scaffoldBackgroundColor: paper,

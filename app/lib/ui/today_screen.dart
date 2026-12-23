@@ -6,6 +6,7 @@ import '../state/app_state.dart';
 import 'calendar_screen.dart';
 import 'poem_screen.dart';
 import 'recite_screen.dart';
+import 'settings_screen.dart';
 import 'suggestions_section.dart';
 import 'update_dialog.dart';
 import 'widgets.dart';
@@ -27,7 +28,10 @@ class TodayScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Poème'),
-        actions: [IconButton(tooltip: 'Calendrier', icon: const Icon(Icons.calendar_month_outlined), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CalendarScreen())))],
+        actions: [
+          IconButton(tooltip: 'Réglages et serveur', icon: const Icon(Icons.settings_outlined), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()))),
+          IconButton(tooltip: 'Calendrier', icon: const Icon(Icons.calendar_month_outlined), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CalendarScreen()))),
+        ],
       ),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
         if (st.availableUpdate != null) _UpdateBanner(),

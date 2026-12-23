@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
 import 'models/catalog.dart';
@@ -11,8 +13,27 @@ import 'ui/onboarding.dart';
 import 'ui/theme.dart';
 import 'ui/widgets.dart' show navigatorKey;
 
+/// Remplace la « zone grise » silencieuse des builds release par un message lisible.
+Widget readableError(FlutterErrorDetails d) => Material(
+      color: const Color(0xFFFBF3E6),
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: SingleChildScrollView(
+          child: Text(
+            "Erreur d'affichage : ${d.exceptionAsString()}",
+            style: const TextStyle(color: Color(0xFF7A2E26), fontSize: 12, decoration: TextDecoration.none),
+          ),
+        ),
+      ),
+    );
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  ErrorWidget.builder = readableError;
+  PlatformDispatcher.instance.onError = (e, st) {
+    debugPrint('Erreur non gérée : $e');
+    return true;
+  };
   final catalog = await Catalog.load();
   final notifier = NotificationService();
   final state = AppState(store: await Store.open(), notifier: notifier, updater: Updater(), catalog: catalog);
@@ -69,8 +90,9 @@ class _PoemeAppState extends State<PoemeApp> with WidgetsBindingObserver {
       locale: const Locale('fr'),
       supportedLocales: const [Locale('fr')],
       localizationsDelegates: const [
-        DefaultMaterialLocalizations.delegate,
-        DefaultWidgetsLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
       ],
       home: st.settings.onboarded ? const HomeShell() : const OnboardingScreen(),
     );

@@ -139,6 +139,15 @@ class _SearchBrowseState extends State<SearchBrowse> {
         child: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 90), children: [
           if (!searching) ...[
             if (picker == null) const SuggestionsSection(title: 'Suggestions pour toi'),
+            if (picker == null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.playlist_add_check),
+                  label: const Text('Importer des poèmes que je connais déjà'),
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ImportScreen())),
+                ),
+              ),
             SectionTitle(picker == null ? 'Parcourir par poète' : 'Choisis un poète'),
             Wrap(spacing: 8, runSpacing: 4, children: [
               for (final p in [...st.catalog.poets.where(st.catalog.isTop), ...st.catalog.poets.where((p) => !st.catalog.isTop(p))])
@@ -147,14 +156,6 @@ class _SearchBrowseState extends State<SearchBrowse> {
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PoetScreen(poet: p, picker: picker))),
                 ),
             ]),
-            if (picker == null) ...[
-              const SizedBox(height: 18),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.playlist_add_check),
-                label: const Text('Importer des poèmes que je connais déjà'),
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ImportScreen())),
-              ),
-            ],
           ] else ...[
             for (final p in local.poets)
               Card(
@@ -180,7 +181,22 @@ class _SearchBrowseState extends State<SearchBrowse> {
               PoemResultTile(page: p.page, title: p.title, poet: p.poet.name, picker: picker, parsed: st.wiki.cached(p.page)),
             SectionTitle('Sur Wikisource', trailing: loading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : null),
             if (error != null)
-              Card(child: Padding(padding: const EdgeInsets.all(14), child: Text(error!, style: t.bodyLarge?.copyWith(color: cs.error))))
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(error!, style: t.bodyLarge?.copyWith(color: cs.error)),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(icon: const Icon(Icons.refresh), label: const Text('Réessayer'), onPressed: () {
+                      setState(() {
+                        loading = true;
+                        error = null;
+                      });
+                      _search(query);
+                    }),
+                  ]),
+                ),
+              )
             else if (!loading && remote.isEmpty && local.poems.isEmpty && local.poets.isEmpty && local.collections.isEmpty)
               Padding(padding: const EdgeInsets.all(8), child: Text('Aucun poème trouvé. Essaie avec le nom du poète ou un vers.', style: t.bodyLarge)),
             for (final p in remote.where((p) => !localPages.contains(p.page)))

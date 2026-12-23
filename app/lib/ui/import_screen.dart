@@ -156,7 +156,7 @@ class _ImportLevelsScreenState extends State<ImportLevelsScreen> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: busy
               ? Column(mainAxisSize: MainAxisSize.min, children: [LinearProgressIndicator(value: progress), const SizedBox(height: 6), const Text('Chargement des poèmes…')])
-              : FilledButton(onPressed: _import, child: Text('Importer ${widget.items.length} poème${widget.items.length > 1 ? 's' : ''}')),
+              : FilledButton(onPressed: _import, child: Text(error != null ? 'Réessayer' : 'Importer ${widget.items.length} poème${widget.items.length > 1 ? 's' : ''}')),
         ),
       ),
     );

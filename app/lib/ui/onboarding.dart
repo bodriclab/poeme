@@ -81,8 +81,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           icon: const Icon(Icons.notifications_active_outlined),
           label: const Text('Autoriser les notifications'),
           onPressed: () async {
-            final ok = await st.notifier?.requestPermission() ?? false;
-            if (!ok && context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Tu pourras les activer plus tard dans les réglages Android.')));
+            var ok = false;
+            try {
+              ok = await st.notifier?.requestPermission() ?? false;
+            } catch (_) {}
+            if (!context.mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok ? 'Notifications activées ✓' : 'Notifications non autorisées. Tu pourras les activer plus tard dans les réglages Android.')));
           },
         ),
       ]),
@@ -108,18 +112,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     ];
 
     return Scaffold(
-      body: SafeArea(
-        child: Column(children: [
-          Expanded(child: PageView(controller: page, onPageChanged: (i) => setState(() => index = i), children: pages)),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
-            child: Row(children: [
-              Row(children: [for (var i = 0; i < pages.length; i++) Container(width: 9, height: 9, margin: const EdgeInsets.only(right: 6), decoration: BoxDecoration(shape: BoxShape.circle, color: i == index ? cs.primary : cs.outlineVariant))]),
-              const Spacer(),
-              if (index < pages.length - 1) FilledButton(onPressed: _next, child: Text(index == 2 && !imported ? 'Passer' : 'Suivant')) else FilledButton(onPressed: _finish, child: Text(st.social == null ? 'Plus tard, commencer' : 'Commencer')),
-            ]),
-          ),
-        ]),
+      body: SafeArea(child: PageView(controller: page, onPageChanged: (i) => setState(() => index = i), children: pages)),
+      // barre du bas dans bottomNavigationBar : les messages (SnackBar) s'affichent au-dessus, jamais sur le bouton.
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+          child: Row(children: [
+            Row(children: [for (var i = 0; i < pages.length; i++) Container(width: 9, height: 9, margin: const EdgeInsets.only(right: 6), decoration: BoxDecoration(shape: BoxShape.circle, color: i == index ? cs.primary : cs.outlineVariant))]),
+            const Spacer(),
+            if (index < pages.length - 1) FilledButton(onPressed: _next, child: Text(index == 2 && !imported ? 'Passer' : 'Suivant')) else FilledButton(onPressed: _finish, child: Text(st.social == null ? 'Plus tard, commencer' : 'Commencer')),
+          ]),
+        ),
       ),
     );
   }

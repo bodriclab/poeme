@@ -1,0 +1,260 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show FontLoader;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:poeme/main.dart';
+import 'package:poeme/models/catalog.dart';
+import 'package:poeme/services/notifications.dart';
+import 'package:poeme/services/wikisource.dart';
+import 'package:poeme/state/app_state.dart';
+import 'package:provider/provider.dart';
+
+class FakeNotifier extends NotificationService {
+  int permissionCalls = 0;
+  @override
+  Future<bool> requestPermission() async {
+    permissionCalls++;
+    return true;
+  }
+
+  @override
+  Future<bool> enabled() async => true;
+  @override
+  Future<void> cancelAll() async {}
+  @override
+  Future<int> scheduleAll(List<Reminder> reminders) async => reminders.length;
+  @override
+  Future<void> showNow(String title, String body) async {}
+}
+
+/// Faux Wikisource : sert les vraies pages enregistrées dans test/fixtures.
+http.Client fakeWikisource({bool fail = false}) {
+  final names = (jsonDecode(File('test/fixtures/_pages.json').readAsStringSync()) as Map<String, dynamic>).cast<String, String>();
+  final byPage = {for (final e in names.entries) e.value: e.key};
+  return MockClient((req) async {
+    if (fail) throw const SocketException('hors ligne');
+    final q = req.url.queryParameters;
+    Map<String, dynamic> body;
+    if (q['list'] == 'search') {
+      final term = q['srsearch']!.toLowerCase();
+      body = {
+        'query': {
+          'search': [
+            for (final p in byPage.keys)
+              if (p.toLowerCase().contains(term) || byPage[p]!.contains(term)) {'title': p, 'snippet': 'extrait'}
+          ]
+        }
+      };
+    } else if (q['action'] == 'parse') {
+      final n = byPage[q['page']];
+      if (n == null) {
+        body = {'error': {'code': 'missingtitle'}};
+      } else {
+        body = {'parse': {'title': q['page'], 'text': File('test/fixtures/$n.html').readAsStringSync()}};
+      }
+    } else {
+      body = {};
+    }
+    return http.Response.bytes(utf8.encode(jsonEncode(body)), 200, headers: {'content-type': 'application/json'});
+  });
+}
+
+Future<(AppState, FakeNotifier)> pumpApp(WidgetTester tester, {bool onboarded = true, bool offline = false}) async {
+  tester.view.physicalSize = const Size(1080, 2280);
+  tester.view.devicePixelRatio = 2.625;
+  addTearDown(tester.view.reset);
+  final catalog = Catalog.parse(File('assets/catalog.json').readAsStringSync());
+  final notifier = FakeNotifier();
+  final st = AppState(catalog: catalog, notifier: notifier, wiki: WikisourceClient(client: fakeWikisource(fail: offline)), clock: () => DateTime(2026, 12, 23, 9));
+  st.settings.onboarded = onboarded;
+  await tester.pumpWidget(ChangeNotifierProvider.value(value: st, child: const PoemeApp()));
+  await tester.pumpAndSettle();
+  return (st, notifier);
+}
+
+Future<void> settle(WidgetTester tester, [int ms = 700]) async {
+  await tester.pump(Duration(milliseconds: ms));
+  await tester.pumpAndSettle();
+}
+
+Future<void> loadFonts() async {
+  final loader = FontLoader('CrimsonText');
+  for (final n in ['Regular', 'Italic', 'SemiBold', 'Bold']) {
+    loader.addFont(Future.value(ByteData.sublistView(File('assets/fonts/CrimsonText-$n.ttf').readAsBytesSync())));
+  }
+  await loader.load();
+}
+
+void uiTest(String name, Future<void> Function(WidgetTester) body) {
+  testWidgets(name, (tester) async {
+    await body(tester);
+    await tester.pump(const Duration(seconds: 1)); // laisse passer la sauvegarde différée
+  });
+}
+
+void main() {
+  setUpAll(loadFonts);
+  uiTest('accueil : barre de navigation visible avec les 5 onglets, aucune erreur', (tester) async {
+    await pumpApp(tester);
+    for (final l in ["Aujourd'hui", 'Poèmes', 'Ajouter', 'Amis', 'Réglages']) {
+      expect(find.text(l), findsWidgets, reason: l);
+    }
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.text('points de mémoire'), findsOneWidget);
+    expect(find.textContaining('Erreur d'), findsNothing);
+  });
+
+  uiTest('accueil : icône réglages ouvre les réglages avec le champ serveur', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.byTooltip('Réglages et serveur'));
+    await tester.pumpAndSettle();
+    expect(find.text('Adresse du serveur'), findsOneWidget);
+    expect(find.text('Tester la connexion'), findsOneWidget);
+  });
+
+  uiTest('onboarding : 4 étapes, sélecteur d\'heure, notifications, import, serveur', (tester) async {
+    final (st, notifier) = await pumpApp(tester, onboarded: false);
+    expect(find.text('Poème'), findsWidgets);
+    await tester.tap(find.text('Suivant'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ton rythme'), findsOneWidget);
+
+    // sélecteur d'heure
+    await tester.tap(find.text('Rappel du matin'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(find.text('OK'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('07:30'), findsOneWidget);
+
+    // notifications
+    await tester.tap(find.text('Autoriser les notifications'));
+    await tester.pumpAndSettle();
+    expect(notifier.permissionCalls, 1);
+    expect(find.text('Notifications activées ✓'), findsOneWidget);
+
+    // curseur
+    await tester.drag(find.byType(Slider), const Offset(120, 0));
+    await tester.pumpAndSettle();
+    expect(st.settings.newPoemEveryDays, isNot(7));
+
+    await tester.tap(find.text('Suivant'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tes poèmes déjà connus'), findsOneWidget);
+    expect(find.text('Passer'), findsOneWidget);
+    await tester.tap(find.text('Passer'));
+    await tester.pumpAndSettle();
+
+    // serveur (facultatif)
+    expect(find.text('Entre amis (facultatif)'), findsOneWidget);
+    expect(find.text('Adresse du serveur'), findsOneWidget);
+    expect(find.text('Tester la connexion'), findsOneWidget);
+    await tester.tap(find.text('Plus tard, commencer'));
+    await tester.pumpAndSettle();
+    expect(st.settings.onboarded, isTrue);
+    expect(find.byType(NavigationBar), findsOneWidget);
+  });
+
+  uiTest('import des poèmes connus : recherche, sélection multiple, niveaux, validation', (tester) async {
+    final (st, _) = await pumpApp(tester);
+    await tester.tap(find.text('Ajouter'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Importer des poèmes que je connais déjà'));
+    await tester.pumpAndSettle();
+    expect(find.text('Coche des poèmes pour continuer'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'Dormeur');
+    await settle(tester);
+    expect(find.text('Le Dormeur du val'), findsWidgets);
+    await tester.tap(find.byType(Checkbox).first);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'Balcon');
+    await settle(tester);
+    expect(find.text('Le Balcon'), findsWidgets);
+    await tester.tap(find.byType(Checkbox).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Continuer avec 2 poèmes'), findsOneWidget);
+    await tester.tap(find.text('Continuer avec 2 poèmes'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('À quel point les connais-tu ?'), findsOneWidget);
+    await tester.tap(find.text('Fragile').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Importer 2 poèmes'));
+    await tester.pumpAndSettle();
+    expect(st.all.length, 2);
+    expect(find.textContaining('poèmes ajoutés'), findsOneWidget);
+  });
+
+  uiTest('recherche hors ligne : message lisible, pas de zone grise', (tester) async {
+    await pumpApp(tester, offline: true);
+    await tester.tap(find.text('Ajouter'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'zzzxqv');
+    await settle(tester, 700);
+    await tester.pump(const Duration(seconds: 15));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('injoignable'), findsOneWidget);
+    expect(find.text('Réessayer'), findsOneWidget);
+  });
+
+  uiTest('ajout rapide d\'un poème depuis la recherche', (tester) async {
+    final (st, _) = await pumpApp(tester);
+    await tester.tap(find.text('Ajouter'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Dormeur');
+    await settle(tester);
+    await tester.tap(find.byTooltip('Ajouter à apprendre').first);
+    await tester.pumpAndSettle();
+    expect(st.all.length, 1);
+  });
+
+  uiTest('amis et réglages : formulaire serveur, test sans serveur = message d\'erreur', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('Amis'));
+    await tester.pumpAndSettle();
+    expect(find.text('Apprends avec tes amis'), findsOneWidget);
+    await tester.tap(find.text('Tester la connexion'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('adresse du serveur'), findsOneWidget);
+    await tester.tap(find.text('Rejoindre'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining("Renseigne l'adresse"), findsOneWidget);
+
+    await tester.tap(find.text('Réglages'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rappel quotidien'), findsOneWidget);
+    await tester.tap(find.text('Heure du rappel'));
+    await tester.pumpAndSettle();
+    expect(find.text('OK'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sombre'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rappel quotidien'), findsOneWidget);
+  });
+
+  uiTest('poèmes, calendrier : écrans vides sans erreur', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('Poèmes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Aujourd'hui"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Calendrier'));
+    await tester.pumpAndSettle();
+    expect(find.text('Calendrier des révisions'), findsOneWidget);
+  });
+
+  uiTest('erreur d\'affichage lisible', (tester) async {
+    final w = readableError(FlutterErrorDetails(exception: 'boum'));
+    await tester.pumpWidget(MaterialApp(home: w));
+    expect(find.textContaining('boum'), findsOneWidget);
+  });
+}

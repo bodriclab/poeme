@@ -3,6 +3,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
+import 'connect_form.dart';
 import 'import_screen.dart';
 import 'update_dialog.dart';
 
@@ -41,7 +42,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
           subtitle: const Text('Liste des poèmes à réciter aujourd\'hui'),
           value: s.notifications,
           onChanged: (v) async {
-            if (v) await st.notifier?.requestPermission();
+            if (v) {
+              try {
+                await st.notifier?.requestPermission();
+              } catch (_) {}
+            }
             st.updateSettings((x) => x.notifications = v);
           },
         ),
@@ -51,7 +56,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           onTap: () async {
             final r = await showTimePicker(context: context, initialTime: TimeOfDay(hour: s.reminderHour, minute: s.reminderMinute), helpText: 'Heure du rappel');
             if (r != null) {
-              await st.notifier?.requestPermission();
+              try {
+                await st.notifier?.requestPermission();
+              } catch (_) {}
               st.updateSettings((x) {
                 x.reminderHour = r.hour;
                 x.reminderMinute = r.minute;
@@ -104,7 +111,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         header("Serveur d'amis"),
         if (st.social == null)
-          const ListTile(title: Text('Non connecté'), subtitle: Text("Va dans l'onglet « Amis » pour rejoindre un serveur."))
+          const Padding(padding: EdgeInsets.fromLTRB(16, 4, 16, 8), child: ConnectForm())
         else ...[
           ListTile(title: Text('Connecté : ${s.pseudo}'), subtitle: Text(s.serverUrl ?? '')),
           ListTile(
