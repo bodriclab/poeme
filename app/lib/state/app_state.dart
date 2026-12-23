@@ -15,6 +15,10 @@ import '../services/suggestions.dart';
 import '../services/updater.dart';
 import '../services/wikisource.dart';
 
+/// Valeurs par défaut propres au groupe d'amis de Cédric (modifiables dans l'appli).
+const kDefaultServerUrl = 'http://100.69.195.23:8000';
+const kDefaultInviteCode = '123';
+
 class AppSettings {
   int reminderHour = 7;
   int reminderMinute = 30;
@@ -26,6 +30,10 @@ class AppSettings {
   String? serverUrl;
   String? token;
   String? pseudo;
+  // Saisies du formulaire « serveur » conservées dès la frappe (même sans avoir rejoint).
+  String? draftUrl;
+  String? draftPseudo;
+  String? draftCode;
 
   Map<String, dynamic> toJson() => {
         'reminderHour': reminderHour,
@@ -38,6 +46,9 @@ class AppSettings {
         'serverUrl': serverUrl,
         'token': token,
         'pseudo': pseudo,
+        'draftUrl': draftUrl,
+        'draftPseudo': draftPseudo,
+        'draftCode': draftCode,
       };
 
   static AppSettings fromJson(Map<String, dynamic>? j) {
@@ -53,6 +64,9 @@ class AppSettings {
     s.serverUrl = j['serverUrl'] as String?;
     s.token = j['token'] as String?;
     s.pseudo = j['pseudo'] as String?;
+    s.draftUrl = j['draftUrl'] as String?;
+    s.draftPseudo = j['draftPseudo'] as String?;
+    s.draftCode = j['draftCode'] as String?;
     return s;
   }
 }
@@ -86,6 +100,12 @@ class AppState extends ChangeNotifier {
   DateTime? lastSync;
   UpdateInfo? availableUpdate;
   late final SuggestionPicker _picker;
+
+  /// Champs du formulaire serveur, UNIQUES et partagés par l'onboarding, Amis et Réglages.
+  final TextEditingController connectUrl = TextEditingController(text: kDefaultServerUrl);
+  final TextEditingController connectPseudo = TextEditingController();
+  final TextEditingController connectCode = TextEditingController(text: kDefaultInviteCode);
+  bool _syncingFields = false;
   Timer? _saveTimer;
   bool loaded = false;
 
@@ -93,6 +113,37 @@ class AppState extends ChangeNotifier {
       : wiki = wiki ?? WikisourceClient(),
         clock = clock ?? DateTime.now {
     _picker = SuggestionPicker(catalog);
+    for (final c in [connectUrl, connectPseudo, connectCode]) {
+      c.addListener(_onConnectFieldChanged);
+    }
+  }
+
+  void _loadConnectFields() {
+    _syncingFields = true;
+    connectUrl.text = settings.draftUrl ?? settings.serverUrl ?? kDefaultServerUrl;
+    connectPseudo.text = settings.draftPseudo ?? settings.pseudo ?? '';
+    connectCode.text = settings.draftCode ?? kDefaultInviteCode;
+    _syncingFields = false;
+  }
+
+  /// Enregistre les saisies dès la frappe (sans reconstruire l'interface).
+  void _onConnectFieldChanged() {
+    if (_syncingFields) return;
+    settings
+      ..draftUrl = connectUrl.text
+      ..draftPseudo = connectPseudo.text
+      ..draftCode = connectCode.text;
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 300), () => store?.write(toJson()));
+  }
+
+  @override
+  void dispose() {
+    _saveTimer?.cancel();
+    connectUrl.dispose();
+    connectPseudo.dispose();
+    connectCode.dispose();
+    super.dispose();
   }
 
   DateTime get today => dateOnly(clock());
@@ -117,6 +168,7 @@ class AppState extends ChangeNotifier {
       ..clear()
       ..addAll((j['suggestionsSeen'] as List? ?? const []).cast<String>());
     currentSuggestions = (j['currentSuggestions'] as List? ?? const []).cast<String>();
+    _loadConnectFields();
     _initSocial();
     loaded = true;
     notifyListeners();
@@ -501,6 +553,9 @@ class AppState extends ChangeNotifier {
     await client.health();
     final token = await client.register(pseudo.trim(), code.trim());
     settings
+      ..draftUrl = normalizeServerUrl(url)
+      ..draftPseudo = pseudo.trim()
+      ..draftCode = code.trim()
       ..serverUrl = normalizeServerUrl(url)
       ..token = token
       ..pseudo = pseudo.trim();
@@ -577,9 +632,4 @@ class AppState extends ChangeNotifier {
     } catch (_) {}
   }
 
-  @override
-  void dispose() {
-    _saveTimer?.cancel();
-    super.dispose();
-  }
 }

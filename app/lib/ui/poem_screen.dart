@@ -155,11 +155,7 @@ class _Actions extends StatelessWidget {
       return FilledButton.icon(
         icon: const Icon(Icons.check),
         label: const Text("J'ai appris ce poème"),
-        onPressed: () {
-          st.markLearned(e.id);
-          final d = st.poem(e.id)!.nextDue!;
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Bravo ! Première révision ${relatif(d, st.today)}.')));
-        },
+        onPressed: () => markLearnedWithFeedback(context, e.id),
       );
     }
     return FilledButton.icon(

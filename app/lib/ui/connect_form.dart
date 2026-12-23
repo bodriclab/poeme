@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -13,28 +15,14 @@ class ConnectForm extends StatefulWidget {
 }
 
 class _ConnectFormState extends State<ConnectForm> {
-  final url = TextEditingController();
-  final pseudo = TextEditingController();
-  final code = TextEditingController();
+  // Champs partagés (AppState) : même contenu dans l'onboarding, Amis et Réglages, enregistré dès la frappe.
+  TextEditingController get url => context.read<AppState>().connectUrl;
+  TextEditingController get pseudo => context.read<AppState>().connectPseudo;
+  TextEditingController get code => context.read<AppState>().connectCode;
   bool busy = false;
   bool testing = false;
   String? error;
   String? info;
-
-  @override
-  void initState() {
-    super.initState();
-    final s = context.read<AppState>().settings;
-    url.text = s.serverUrl ?? '';
-  }
-
-  @override
-  void dispose() {
-    url.dispose();
-    pseudo.dispose();
-    code.dispose();
-    super.dispose();
-  }
 
   /// Vérifie seulement que le serveur répond (sans créer de compte).
   Future<void> _test() async {
@@ -52,6 +40,11 @@ class _ConnectFormState extends State<ConnectForm> {
     });
     try {
       final h = await SocialClient(baseUrl: normalizeServerUrl(url.text)).health();
+      final st = mounted ? context.read<AppState>() : null;
+      if (st != null) {
+        st.settings.draftUrl = url.text;
+        unawaited(st.saveNow()); // adresse conservée dès qu'un test réussit
+      }
       if (mounted) setState(() => info = 'Serveur joignable ✓ (version ${h['version'] ?? '?'}, commentaires IA : ${h['ai'] == true ? 'oui' : 'non'})');
     } on SocialException catch (e) {
       if (mounted) setState(() => error = e.message);
@@ -75,7 +68,7 @@ class _ConnectFormState extends State<ConnectForm> {
       await context.read<AppState>().connect(url.text, pseudo.text, code.text);
       widget.onConnected?.call();
     } on SocialException catch (e) {
-      if (mounted) setState(() => error = e.message);
+      if (mounted) setState(() => error = e.message.contains('déjà pris') ? 'Ce pseudo est déjà pris sur ce serveur : choisis-en un autre.' : e.message);
     } catch (e) {
       if (mounted) setState(() => error = 'Connexion impossible : $e');
     } finally {

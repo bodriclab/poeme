@@ -57,7 +57,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         const SizedBox(height: 10),
         if (selected != null) ...[
           SectionTitle(dateLongue(selected!)[0].toUpperCase() + dateLongue(selected!).substring(1)),
-          if (dayList.isEmpty) Text('Aucune récitation prévue.', style: t.bodyLarge),
+          if (dayList.isEmpty) Text(st.queued.isEmpty ? 'Aucune récitation prévue.' : 'Aucune récitation prévue. Marque le poème comme appris pour planifier les révisions.', style: t.bodyLarge),
           for (final p in dayList)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -66,6 +66,20 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) => selected == st.today ? ReciteScreen(id: p.id) : PoemScreen(id: p.id))),
               ),
+            ),
+        ],
+        if (st.queued.isNotEmpty) ...[
+          const SectionTitle('À apprendre'),
+          Text("Ces poèmes n'ont pas encore de révisions. Marque-les comme appris pour planifier les récitations (J+1, J+3, J+7, J+14, J+30, J+60) : elles apparaîtront ici tout de suite.", style: t.bodyLarge),
+          const SizedBox(height: 8),
+          for (final p in st.queued)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                MyPoemTile(poem: p, trailingText: '${p.verses} vers'),
+                const SizedBox(height: 6),
+                LearnedButton(poem: p, compact: true),
+              ]),
             ),
         ],
       ]),

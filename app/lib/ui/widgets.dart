@@ -185,6 +185,29 @@ Future<void> quickAdd(BuildContext context, {required String page, ParsedPoem? p
 
 final navigatorKey = GlobalKey<NavigatorState>();
 
+/// Marque un poème « à apprendre » comme appris : planifie J+1, J+3, J+7… et met tout à jour.
+void markLearnedWithFeedback(BuildContext context, String id) {
+  final st = context.read<AppState>();
+  final messenger = ScaffoldMessenger.of(context);
+  st.markLearned(id);
+  final d = st.poem(id)?.nextDue;
+  messenger.hideCurrentSnackBar();
+  messenger.showSnackBar(SnackBar(content: Text(d == null ? 'Poème marqué comme appris.' : 'Bravo ! Première révision ${relatif(d, st.today)}, puis à J+3, J+7, J+14…')));
+}
+
+/// Bouton bien visible sur les poèmes « à apprendre ».
+class LearnedButton extends StatelessWidget {
+  final PoemEntry poem;
+  final bool compact;
+  const LearnedButton({super.key, required this.poem, this.compact = false});
+  @override
+  Widget build(BuildContext context) => FilledButton.icon(
+        icon: const Icon(Icons.check),
+        label: Text(compact ? "J'ai appris ce poème" : "J'ai appris ce poème : planifier les révisions"),
+        onPressed: () => markLearnedWithFeedback(context, poem.id),
+      );
+}
+
 String nextDueLabel(PoemEntry p, DateTime today) {
   if (p.nextDue == null) return '';
   final n = daysBetween(today, p.nextDue!);

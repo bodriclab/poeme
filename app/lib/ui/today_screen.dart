@@ -71,8 +71,13 @@ class TodayScreen extends StatelessWidget {
           for (final p in queued)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: MyPoemTile(poem: p, trailingText: '${p.verses} vers', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PoemScreen(id: p.id)))),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                MyPoemTile(poem: p, trailingText: '${p.verses} vers', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PoemScreen(id: p.id)))),
+                const SizedBox(height: 6),
+                LearnedButton(poem: p, compact: true),
+              ]),
             ),
+          Padding(padding: const EdgeInsets.only(left: 4, bottom: 8), child: Text("Lis le poème, puis appuie sur « J'ai appris ce poème » : les révisions (demain, J+3, J+7…) apparaissent alors ici et dans le calendrier.", style: t.bodyMedium?.copyWith(color: cs.secondary))),
         ],
         if (showSuggestions) const SuggestionsSection(title: 'Trois poèmes au choix'),
         if (!showSuggestions)
@@ -134,6 +139,11 @@ class _ScoreCard extends StatelessWidget {
               const SizedBox(width: 18),
               _Stat(icon: Icons.local_fire_department_outlined, text: '${st.streak} j de suite'),
             ]),
+            if (st.queued.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text('+ ${st.queued.length} poème${st.queued.length > 1 ? 's' : ''} à apprendre (comptés quand tu les marques appris)', style: t.bodyMedium?.copyWith(color: cs.secondary)),
+              ),
           ]),
         ),
       ),

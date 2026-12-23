@@ -31,6 +31,8 @@ docker compose logs poeme | grep "Code d'invitation"
 curl http://localhost:8000/api/health
 ```
 
+**Valeurs par défaut du formulaire serveur** : l'adresse \`http://100.69.195.23:8000\` et le code d'invitation \`123\` sont préremplis. Ce sont des valeurs propres au groupe d'amis de Cédric (constantes \`kDefaultServerUrl\` / \`kDefaultInviteCode\` dans \`app/lib/state/app_state.dart\`) : modifiables dans l'appli, à changer dans le code pour un autre groupe. Seul le pseudo est à saisir. Les saisies sont enregistrées dès la frappe et partagées entre l'onboarding, Amis et Réglages.
+
 Puis, dans l'appli : onglet Amis → adresse du serveur (`http://<IP-Tailscale>:8000`), pseudo, code d'invitation.
 
 ## Publier une nouvelle version

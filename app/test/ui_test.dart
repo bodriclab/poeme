@@ -8,7 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:poeme/main.dart';
+import 'package:poeme/core/scheduler.dart';
 import 'package:poeme/models/catalog.dart';
+import 'package:poeme/services/store.dart';
 import 'package:poeme/services/notifications.dart';
 import 'package:poeme/services/wikisource.dart';
 import 'package:poeme/state/app_state.dart';
@@ -16,6 +18,8 @@ import 'package:provider/provider.dart';
 
 class FakeNotifier extends NotificationService {
   int permissionCalls = 0;
+  int scheduleCalls = 0;
+  int lastCount = 0;
   @override
   Future<bool> requestPermission() async {
     permissionCalls++;
@@ -27,7 +31,11 @@ class FakeNotifier extends NotificationService {
   @override
   Future<void> cancelAll() async {}
   @override
-  Future<int> scheduleAll(List<Reminder> reminders) async => reminders.length;
+  Future<int> scheduleAll(List<Reminder> reminders) async {
+    scheduleCalls++;
+    lastCount = reminders.length;
+    return reminders.length;
+  }
   @override
   Future<void> showNow(String title, String body) async {}
 }
@@ -221,14 +229,27 @@ void main() {
     await tester.tap(find.text('Amis'));
     await tester.pumpAndSettle();
     expect(find.text('Apprends avec tes amis'), findsOneWidget);
+    expect(find.text('http://100.69.195.23:8000'), findsOneWidget);
+    expect(find.text('123'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Adresse du serveur'), '');
     await tester.tap(find.text('Tester la connexion'));
     await tester.pumpAndSettle();
     expect(find.textContaining('adresse du serveur'), findsOneWidget);
     await tester.tap(find.text('Rejoindre'));
     await tester.pumpAndSettle();
     expect(find.textContaining("Renseigne l'adresse"), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Adresse du serveur'), 'http://192.168.1.9:8000');
+    await tester.enterText(find.widgetWithText(TextField, 'Ton pseudo'), 'Cédric');
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Réglages'));
+    await tester.pumpAndSettle();
+    // la saisie faite dans Amis se retrouve dans Réglages (champs partagés)
+    await tester.drag(find.byType(ListView).last, const Offset(0, -500));
+    await tester.pumpAndSettle();
+    expect(find.text('http://192.168.1.9:8000'), findsWidgets);
+    expect(find.text('Cédric'), findsWidgets);
+    await tester.drag(find.byType(ListView).last, const Offset(0, 500));
     await tester.pumpAndSettle();
     expect(find.text('Rappel quotidien'), findsOneWidget);
     await tester.tap(find.text('Heure du rappel'));
@@ -250,6 +271,104 @@ void main() {
     await tester.tap(find.byTooltip('Calendrier'));
     await tester.pumpAndSettle();
     expect(find.text('Calendrier des révisions'), findsOneWidget);
+  });
+
+  uiTest('adresse du serveur : défauts partout, saisie partagée et conservée après redémarrage', (tester) async {
+    final (st, _) = await pumpApp(tester, onboarded: false);
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.text(i == 2 ? 'Passer' : 'Suivant'));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Entre amis (facultatif)'), findsOneWidget);
+    expect(find.text('http://100.69.195.23:8000'), findsOneWidget);
+    expect(find.text('123'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Adresse du serveur'), 'http://10.0.0.5:9000');
+    await tester.enterText(find.widgetWithText(TextField, 'Ton pseudo'), 'Léa');
+    await tester.pump(const Duration(seconds: 1));
+    expect(st.settings.draftUrl, 'http://10.0.0.5:9000');
+    expect(st.settings.draftPseudo, 'Léa');
+
+    // persistance : on écrit, puis un nouvel AppState relit le fichier (E/S réelles => runAsync)
+    final dir = Directory.systemTemp.createTempSync('poeme_test');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final store = Store(File('${dir.path}/d.json'));
+    await tester.runAsync(() async {
+      final a = AppState(catalog: st.catalog, store: store);
+      a.connectUrl.text = 'http://10.0.0.5:9000';
+      a.connectPseudo.text = 'Léa';
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      final b = AppState(catalog: st.catalog, store: store);
+      await b.load();
+      expect(b.connectUrl.text, 'http://10.0.0.5:9000');
+      expect(b.connectPseudo.text, 'Léa');
+      expect(b.connectCode.text, '123');
+      final fresh = AppState(catalog: st.catalog, store: Store(File('${dir.path}/none.json')));
+      await fresh.load();
+      expect(fresh.connectUrl.text, kDefaultServerUrl);
+      expect(fresh.connectCode.text, kDefaultInviteCode);
+      a.dispose();
+      b.dispose();
+      fresh.dispose();
+    });
+  });
+
+  uiTest('poème « à apprendre » : bouton visible, puis révisions aussitôt partout', (tester) async {
+    final (st, notifier) = await pumpApp(tester);
+    await tester.tap(find.text('Ajouter'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Dormeur');
+    await settle(tester);
+    await tester.tap(find.byTooltip('Ajouter à apprendre').first);
+    await tester.pumpAndSettle();
+    expect(st.queued.length, 1);
+
+    await tester.tap(find.text("Aujourd'hui"));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text("J'ai appris ce poème"), 300, scrollable: find.byType(Scrollable).first);
+    expect(find.text("J'ai appris ce poème"), findsOneWidget);
+    expect(find.textContaining('à apprendre (comptés'), findsOneWidget);
+
+    await tester.scrollUntilVisible(find.byTooltip('Calendrier'), -300, scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.byTooltip('Calendrier'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Marque le poème comme appris'), findsWidgets);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+
+    final before = notifier.scheduleCalls;
+    await tester.scrollUntilVisible(find.text("J'ai appris ce poème"), 300, scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.text("J'ai appris ce poème"));
+    await tester.pumpAndSettle();
+    expect(st.queued, isEmpty);
+    expect(st.upcoming.length, 1);
+    expect(notifier.scheduleCalls, greaterThan(before));
+    expect(find.textContaining('Première révision demain'), findsOneWidget);
+
+    await tester.tap(find.text('Poèmes'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Rimbaud'), findsWidgets);
+
+    await tester.tap(find.text("Aujourd'hui"));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.byTooltip('Calendrier'), -400, scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.byTooltip('Calendrier'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('24'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Dormeur'), findsOneWidget);
+  });
+
+  uiTest('import de poèmes connus : Aujourd\'hui et rappels mis à jour tout de suite', (tester) async {
+    final (st, notifier) = await pumpApp(tester);
+    final before = notifier.scheduleCalls;
+    final p = await st.wiki.fetchPoem('Œuvres (Rimbaud)/Poésies/Le Dormeur du Val');
+    st.importKnown([ImportItem(p, KnownLevel.fragile)]);
+    await tester.pumpAndSettle();
+    expect(st.all.length, 1);
+    expect(notifier.scheduleCalls, greaterThan(before));
+    expect(find.text('1 poème'), findsOneWidget);
+    expect(st.upcoming.length, 1);
+    expect(find.text('À venir'), findsOneWidget);
   });
 
   uiTest('erreur d\'affichage lisible', (tester) async {
