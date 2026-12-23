@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:poeme/core/scheduler.dart';
 import 'package:poeme/state/app_state.dart';
 
-import 'ui_test.dart' show pumpApp, loadFonts;
+import 'ui_test.dart' show pumpApp, loadFonts, openImport;
 
 void main() {
   setUpAll(loadFonts);
@@ -11,8 +11,7 @@ void main() {
     await pumpApp(tester);
     await tester.tap(find.text('Ajouter'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Importer des poèmes que je connais déjà'));
-    await tester.pumpAndSettle();
+    await openImport(tester);
     expect(find.textContaining('Sur l\'écran suivant, tu indiqueras à quel point tu connais chacun.'), findsOneWidget);
     expect(find.textContaining('Tu pourras aussi changer ce niveau plus tard depuis la fiche du poème.'), findsOneWidget);
     expect(find.textContaining('Tu diras ensuite'), findsNothing);

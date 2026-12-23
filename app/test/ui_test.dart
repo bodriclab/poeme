@@ -121,6 +121,20 @@ Future<void> saveShot(WidgetTester tester, String name) async {
   });
 }
 
+/// Le bouton d'import est sous les 3 suggestions : selon leur hauteur (réseau), il peut être hors écran.
+Future<void> openImport(WidgetTester tester) async {
+  final btn = find.text('Importer des poèmes que je connais déjà');
+  final list = find.byType(Scrollable).first;
+  for (var i = 0; i < 12 && btn.evaluate().isEmpty; i++) {
+    await tester.drag(list, const Offset(0, -300));
+    await tester.pumpAndSettle();
+  }
+  await tester.ensureVisible(btn);
+  await tester.pumpAndSettle();
+  await tester.tap(btn);
+  await tester.pumpAndSettle();
+}
+
 void uiTest(String name, Future<void> Function(WidgetTester) body) {
   testWidgets(name, (tester) async {
     await body(tester);
@@ -202,8 +216,7 @@ void main() {
     final (st, _) = await pumpApp(tester);
     await tester.tap(find.text('Ajouter'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Importer des poèmes que je connais déjà'));
-    await tester.pumpAndSettle();
+    await openImport(tester);
     expect(find.text('Coche des poèmes pour continuer'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'Dormeur');
