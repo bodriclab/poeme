@@ -1,0 +1,63 @@
+name: poeme
+services:
+  poeme:
+    image: ghcr.io/bodriclab/poeme-server:latest
+    container_name: poeme-server
+    restart: unless-stopped
+    ports:
+      - target: 8000
+        published: "8000"
+        protocol: tcp
+    environment:
+      TZ: Europe/Paris
+      INVITE_CODE: "choisis-un-code"
+      GEMINI_API_KEY: ""
+      MAX_USERS: "10"
+    volumes:
+      - type: bind
+        source: /DATA/AppData/poeme/data
+        target: /data
+    x-casaos:
+      envs:
+        - container: INVITE_CODE
+          description:
+            fr_fr: "Code d'invitation à donner à tes amis"
+            en_us: "Invitation code for your friends"
+        - container: GEMINI_API_KEY
+          description:
+            fr_fr: "Clé Gemini pour les commentaires IA (facultatif)"
+            en_us: "Gemini API key for AI comments (optional)"
+        - container: MAX_USERS
+          description:
+            fr_fr: "Nombre maximum de comptes"
+            en_us: "Maximum number of accounts"
+      ports:
+        - container: "8000"
+          description:
+            fr_fr: "Port du serveur Poème"
+            en_us: "Poème server port"
+      volumes:
+        - container: /data
+          description:
+            fr_fr: "Base de données (poèmes, amis, progression)"
+            en_us: "Database"
+x-casaos:
+  architectures:
+    - amd64
+    - arm64
+  main: poeme
+  author: bodriclab
+  category: Utilities
+  description:
+    fr_fr: "Serveur de l'appli Poème : comptes d'amis, fil d'activité, classement et défis."
+    en_us: "Poème app server: friend accounts, activity feed, leaderboard and challenges."
+  tagline:
+    fr_fr: "Apprendre des poèmes entre amis"
+    en_us: "Learn poems with friends"
+  title:
+    fr_fr: "Poème"
+    en_us: "Poème"
+  icon: https://raw.githubusercontent.com/bodriclab/poeme/main/server/casaos/icon.png
+  index: /api/health
+  port_map: "8000"
+  scheme: http
