@@ -9,6 +9,7 @@ import '../services/poem_parser.dart';
 import '../state/app_state.dart';
 import 'recite_screen.dart';
 import 'suggest_poem.dart';
+import 'voice_check_screen.dart';
 import 'widgets.dart';
 
 /// Fiche d'un poème : soit un poème de la liste ([id]), soit un aperçu Wikisource ([preview]).
@@ -200,11 +201,29 @@ class _Actions extends StatelessWidget {
       ]);
     }
     if (e.status == PoemStatus.queued) {
-      return FilledButton.icon(
-        icon: const Icon(Icons.check),
-        label: const Text("J'ai appris ce poème"),
-        onPressed: () => markLearnedWithFeedback(context, e.id),
-      );
+      // Entraînement : petit bouton facultatif pour se tester à voix haute pendant qu'on apprend.
+      return Row(children: [
+        OutlinedButton.icon(
+          icon: const Icon(Icons.mic_none),
+          label: const Text('Me tester'),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => VoiceCheckScreen(
+              title: e.title,
+              poet: e.poet,
+              lines: st.displayLines(e.lines, e.poet),
+              origin: VoiceCheckOrigin.training,
+            ),
+          )),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: FilledButton.icon(
+            icon: const Icon(Icons.check),
+            label: const Text("J'ai appris ce poème"),
+            onPressed: () => markLearnedWithFeedback(context, e.id),
+          ),
+        ),
+      ]);
     }
     return FilledButton.icon(
       icon: const Icon(Icons.record_voice_over_outlined),

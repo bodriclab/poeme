@@ -44,6 +44,13 @@ android {
         }
     }
 
+    packaging {
+        jniLibs {
+            // Pas de bibliothèques x86_64 (émulateur) dans l'APK publié : inutiles sur les téléphones.
+            excludes += listOf("**/x86_64/**", "**/x86/**")
+        }
+    }
+
     buildTypes {
         release {
             signingConfig = if (keystorePropsFile.exists()) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
@@ -52,6 +59,9 @@ android {
 }
 
 dependencies {
+    // Reconnaissance vocale hors ligne (vérification des récitations), comme Poème Voix 0.1.3
+    implementation("com.alphacephei:vosk-android:0.3.75@aar")
+    implementation("net.java.dev.jna:jna:5.18.1@aar")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }
 

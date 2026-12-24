@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../core/dates.dart';
 import '../core/scheduler.dart';
 import '../state/app_state.dart';
+import 'voice_check_screen.dart';
 import 'widgets.dart';
 
 /// Récitation : on récite de mémoire, on révèle le texte, puis on s'auto-évalue.
@@ -55,6 +56,20 @@ class _ReciteScreenState extends State<ReciteScreen> {
             OutlinedButton.icon(icon: const Icon(Icons.lightbulb_outline), label: const Text('Un indice (1er vers)'), onPressed: () => setState(() => hint = true)),
           const SizedBox(height: 10),
           FilledButton.icon(icon: const Icon(Icons.visibility_outlined), label: const Text('Voir le texte'), onPressed: () => setState(() => revealed = true)),
+          const SizedBox(height: 10),
+          // Vérification vocale facultative : n'empêche pas de voir le texte et de s'auto-évaluer.
+          OutlinedButton.icon(
+            icon: const Icon(Icons.mic_none),
+            label: const Text('Vérifier ma récitation à voix haute'),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => VoiceCheckScreen(
+                title: p.title,
+                poet: p.poet,
+                lines: st.displayLines(p.lines, p.poet),
+                origin: VoiceCheckOrigin.recitation,
+              ),
+            )),
+          ),
         ] else ...[
           PoemText(st.displayLines(p.lines, p.poet), size: 20),
           const Divider(),

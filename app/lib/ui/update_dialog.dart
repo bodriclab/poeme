@@ -60,7 +60,17 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       title: Text('Version ${u.version}'),
       content: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (u.notes.trim().isNotEmpty) Text(u.notes.trim(), maxLines: 10, overflow: TextOverflow.ellipsis),
+          if (cleanReleaseNotes(u.notes).isNotEmpty) ...[
+            if (!cleanReleaseNotes(u.notes).toLowerCase().startsWith('nouveaut'))
+              Text('Nouveautés', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            for (final l in cleanReleaseNotes(u.notes).split('\n'))
+              if (l.trim().isEmpty)
+                const SizedBox(height: 6)
+              else
+                Padding(padding: const EdgeInsets.only(bottom: 2), child: Text(l.replaceFirst(RegExp(r'^\s*[-*]\s+'), '•  '))),
+            const SizedBox(height: 4),
+          ],
           if (u.size > 0) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Taille : ${(u.size / 1048576).toStringAsFixed(1)} Mo')),
           if (progress != null) ...[const SizedBox(height: 14), LinearProgressIndicator(value: progress), const SizedBox(height: 6), Text('Téléchargement… ${((progress ?? 0) * 100).round()} %')],
           if (needPermission) ...[
@@ -80,4 +90,16 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       ],
     );
   }
+}
+
+/// Notes de version publiées avec la release GitHub : on retire le lien « Full Changelog » ajouté
+/// automatiquement et les marques Markdown simples (gras, titres).
+String cleanReleaseNotes(String body) {
+  final out = <String>[];
+  for (var l in body.replaceAll('\r', '').split('\n')) {
+    if (RegExp(r'^\s*\**\s*Full Changelog\**\s*:').hasMatch(l)) continue;
+    l = l.replaceAll('**', '').replaceFirst(RegExp(r'^\s*#+\s*'), '');
+    out.add(l.trimRight());
+  }
+  return out.join('\n').trim();
 }

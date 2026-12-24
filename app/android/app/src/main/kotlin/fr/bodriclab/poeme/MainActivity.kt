@@ -12,8 +12,12 @@ import java.io.File
 
 /** Canal "poeme/installer" : installation d'un APK téléchargé (mise à jour en un clic). */
 class MainActivity : FlutterActivity() {
+    private lateinit var voiceCheck: fr.poeme.voix.VoiceCheck
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        voiceCheck = fr.poeme.voix.VoiceCheck(applicationContext) { this }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, fr.poeme.voix.VoiceCheck.CHANNEL).setMethodCallHandler(voiceCheck)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "poeme/installer").setMethodCallHandler { call, result ->
             when (call.method) {
                 "canInstall" -> result.success(canInstall())
@@ -45,6 +49,11 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (::voiceCheck.isInitialized) voiceCheck.onRequestPermissionsResult(requestCode, grantResults)
     }
 
     private fun canInstall(): Boolean =
