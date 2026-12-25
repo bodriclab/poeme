@@ -35,6 +35,8 @@ class VoiceCheck(private val context: Context, private val activity: () -> Activ
     @Volatile private var model: Model? = null
     @Volatile private var loading = false
     private val readyWaiters = ArrayList<(Model?) -> Unit>()
+    /** Cause du dernier échec de chargement du modèle, pour l'afficher au lieu d'un message vague. */
+    @Volatile private var loadError: String? = null
     private val engine = VoskEngine(context)
 
     private val sampleRate = 16000
@@ -77,7 +79,10 @@ class VoiceCheck(private val context: Context, private val activity: () -> Activ
 
     private fun withModel(onReady: (Model) -> Unit, onError: (String) -> Unit) {
         model?.let { onReady(it); return }
-        readyWaiters.add { m -> if (m != null) onReady(m) else onError("modèle non chargé") }
+        readyWaiters.add { m ->
+            if (m != null) onReady(m)
+            else onError(loadError?.let { "modèle non chargé : $it" } ?: "modèle non chargé")
+        }
         if (loading) return
         loading = true
         thread(name = "vosk-load") {
@@ -86,10 +91,12 @@ class VoiceCheck(private val context: Context, private val activity: () -> Activ
                 val path = StorageService.sync(context, "model-fr", "model")
                 model = Model(path)
             } catch (e: Throwable) {
-                err = e.message ?: e.toString()
+                err = e.javaClass.simpleName + (e.message?.let { " : $it" } ?: "")
+                android.util.Log.e("PoemeVoix", "Chargement du modèle vocal impossible", e)
             }
             main.post {
                 loading = false
+                loadError = err
                 val ws = ArrayList(readyWaiters)
                 readyWaiters.clear()
                 val m = model
