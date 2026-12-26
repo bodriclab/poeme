@@ -61,14 +61,20 @@ class _ReciteScreenState extends State<ReciteScreen> {
           OutlinedButton.icon(
             icon: const Icon(Icons.mic_none),
             label: const Text('Vérifier ma récitation à voix haute'),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => VoiceCheckScreen(
-                title: p.title,
-                poet: p.poet,
-                lines: st.displayLines(p.lines, p.poet),
-                origin: VoiceCheckOrigin.recitation,
-              ),
-            )),
+            onPressed: () async {
+              // La vérification peut renvoyer la note choisie sur son écran de résultat :
+              // même effet que la note donnée après « Voir le texte ».
+              final rated = await Navigator.of(context).push<Rating>(MaterialPageRoute(
+                builder: (_) => VoiceCheckScreen(
+                  title: p.title,
+                  poet: p.poet,
+                  lines: st.displayLines(p.lines, p.poet),
+                  origin: VoiceCheckOrigin.recitation,
+                  poemId: p.id,
+                ),
+              ));
+              if (rated != null && context.mounted) _rate(context, context.read<AppState>(), p.id, rated);
+            },
           ),
         ] else ...[
           PoemText(st.displayLines(p.lines, p.poet), size: 20),
@@ -79,7 +85,7 @@ class _ReciteScreenState extends State<ReciteScreen> {
           for (final r in Rating.values)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: _RatingButton(
+              child: RatingButton(
                 rating: r,
                 caption: 'Prochaine révision ${relatif(preview![r]!.nextDue, st.today)}',
                 onTap: () => _rate(context, st, p.id, r),
@@ -102,41 +108,5 @@ class _ReciteScreenState extends State<ReciteScreen> {
     } else {
       nav.pop();
     }
-  }
-}
-
-class _RatingButton extends StatelessWidget {
-  final Rating rating;
-  final String caption;
-  final VoidCallback onTap;
-  const _RatingButton({required this.rating, required this.caption, required this.onTap});
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final color = switch (rating) {
-      Rating.rate => const Color(0xFFB3382C),
-      Rating.difficile => const Color(0xFFC77D1A),
-      Rating.bien => const Color(0xFF4F7A3A),
-      Rating.parfait => const Color(0xFF1F6F6B),
-    };
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          child: Row(children: [
-            Container(width: 6, height: 38, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3))),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(rating.label, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
-                Text(caption, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: cs.secondary)),
-              ]),
-            ),
-          ]),
-        ),
-      ),
-    );
   }
 }

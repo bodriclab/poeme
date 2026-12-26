@@ -27,9 +27,13 @@ String normalizeServerUrl(String raw) {
 
 class RecentPoem {
   final String type, title, poet, day;
+
+  /// Page Wikisource du poème (vide si le serveur ne l'envoie pas).
+  final String key;
   final String? rating;
   RecentPoem.fromJson(Map<String, dynamic> j)
       : type = j['type'] as String? ?? 'learned',
+        key = j['poem_key'] as String? ?? '',
         title = j['poem_title'] as String? ?? '',
         poet = j['poet'] as String? ?? '',
         rating = j['rating'] as String?,

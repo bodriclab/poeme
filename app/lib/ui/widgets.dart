@@ -7,6 +7,7 @@ import '../models/poem.dart';
 import '../services/poem_parser.dart';
 import '../services/wikisource.dart';
 import '../state/app_state.dart';
+import 'add_screen.dart';
 import 'poem_screen.dart';
 
 class SectionTitle extends StatelessWidget {
@@ -262,4 +263,61 @@ String nextDueLabel(PoemEntry p, DateTime today) {
   if (n == 0) return "aujourd'hui";
   if (n == 1) return 'demain';
   return 'dans $n j';
+}
+
+/// Bouton de note d'une récitation (Raté, Difficile, Bien, Parfait), après « Voir le texte »
+/// ou sur le résultat de la vérification vocale.
+class RatingButton extends StatelessWidget {
+  final Rating rating;
+  final String caption;
+  final VoidCallback onTap;
+  const RatingButton({super.key, required this.rating, required this.caption, required this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final color = switch (rating) {
+      Rating.rate => const Color(0xFFB3382C),
+      Rating.difficile => const Color(0xFFC77D1A),
+      Rating.bien => const Color(0xFF4F7A3A),
+      Rating.parfait => const Color(0xFF1F6F6B),
+    };
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(children: [
+            Container(width: 6, height: 38, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3))),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(rating.label, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+                Text(caption, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: cs.secondary)),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Barre de recherche visible pour ajouter un nouveau poème : un appui ouvre l'écran
+/// « Ajouter un poème », curseur dans la recherche, sans passer par un petit bouton.
+class AddPoemSearchBar extends StatelessWidget {
+  const AddPoemSearchBar({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      readOnly: true,
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddScreen(autofocus: true))),
+      style: Theme.of(context).textTheme.titleMedium,
+      decoration: const InputDecoration(
+        hintText: 'Chercher un poème à ajouter…',
+        prefixIcon: Icon(Icons.search, size: 28),
+        contentPadding: EdgeInsets.symmetric(vertical: 16),
+      ),
+    );
+  }
 }

@@ -3,19 +3,30 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'package:provider/provider.dart';
+
+import '../core/dates.dart';
+import '../core/scheduler.dart';
 import '../services/voice_check.dart';
+import '../state/app_state.dart';
+import 'widgets.dart';
 
 /// D'où vient la vérification : récitation du jour, ou entraînement sur un poème.
 enum VoiceCheckOrigin { recitation, training }
 
 /// Vérification vocale facultative : on récite à voix haute, puis le poème est annoté.
-/// N'intervient jamais dans l'auto-évaluation ni dans la planification des révisions.
+/// L'analyse elle-même n'intervient jamais dans l'auto-évaluation ni dans la planification.
+/// Pendant une récitation du jour ([poemId] fourni), l'écran de résultat propose toutefois
+/// les mêmes notes qu'après « Voir le texte » : la note choisie est renvoyée à l'écran de récitation.
 class VoiceCheckScreen extends StatefulWidget {
   final String title;
   final String poet;
   final List<String> lines;
   final VoiceCheckOrigin origin;
-  const VoiceCheckScreen({super.key, required this.title, required this.poet, required this.lines, required this.origin});
+
+  /// Poème de la récitation du jour, pour proposer la note sur l'écran de résultat.
+  final String? poemId;
+  const VoiceCheckScreen({super.key, required this.title, required this.poet, required this.lines, required this.origin, this.poemId});
 
   @override
   State<VoiceCheckScreen> createState() => _VoiceCheckScreenState();
@@ -155,6 +166,7 @@ class _VoiceCheckScreenState extends State<VoiceCheckScreen> {
             FilledButton.icon(icon: const Icon(Icons.stop), label: const Text('Terminer et vérifier'), onPressed: _stop),
         ] else
           ..._resultView(context),
+        if (phase == _Phase.done && !training && widget.poemId != null) ..._ratingSection(context),
         const SizedBox(height: 10),
         if (phase != _Phase.recording && phase != _Phase.analyzing)
           OutlinedButton(
@@ -163,6 +175,31 @@ class _VoiceCheckScreenState extends State<VoiceCheckScreen> {
           ),
       ]),
     );
+  }
+
+  /// Mêmes notes, mêmes libellés et même effet que sur l'écran de récitation après « Voir le texte ».
+  List<Widget> _ratingSection(BuildContext context) {
+    final st = context.watch<AppState>();
+    final id = widget.poemId!;
+    if (st.poem(id) == null) return const [];
+    final t = Theme.of(context).textTheme;
+    final preview = st.previewRatings(id);
+    return [
+      const SizedBox(height: 18),
+      const Divider(),
+      const SizedBox(height: 14),
+      Text('Comment était ta récitation ?', style: t.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+      const SizedBox(height: 10),
+      for (final r in Rating.values)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: RatingButton(
+            rating: r,
+            caption: 'Prochaine révision ${relatif(preview[r]!.nextDue, st.today)}',
+            onTap: () => Navigator.of(context).pop<Rating>(r),
+          ),
+        ),
+    ];
   }
 
   List<Widget> _resultView(BuildContext context) {

@@ -81,6 +81,10 @@ class _MyPoemsScreenState extends State<MyPoemsScreen> {
     return Scaffold(
       appBar: AppBar(title: Text('Mes poèmes (${st.all.length})')),
       body: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+          child: const AddPoemSearchBar(),
+        ),
         if (st.all.isNotEmpty) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),

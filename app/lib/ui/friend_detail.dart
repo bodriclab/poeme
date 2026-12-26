@@ -7,6 +7,8 @@ import '../state/app_state.dart';
 import 'friends_screen.dart' show RatingLabel;
 import 'suggest_poem.dart';
 import 'gems.dart';
+import 'poem_screen.dart';
+import 'widgets.dart';
 
 /// Fiche d'un ami : gemmes, grade, progression, poèmes, série, derniers poèmes appris.
 class FriendDetailScreen extends StatefulWidget {
@@ -41,6 +43,8 @@ class _FriendDetailScreenState extends State<FriendDetailScreen> {
       if (mounted) setState(() => loading = false);
     }
   }
+
+  bool _mine(String key) => key.isNotEmpty && context.watch<AppState>().has(key);
 
   String _day(String d) {
     try {
@@ -143,7 +147,13 @@ class _FriendDetailScreenState extends State<FriendDetailScreen> {
                     color: cs.primary,
                   ),
                   title: Text(x.title, style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text([if (x.poet.isNotEmpty) x.poet, poemStatusLabel(x.status)].join(' · ')),
+                  subtitle: Text([
+                    if (x.poet.isNotEmpty) x.poet,
+                    poemStatusLabel(x.status),
+                    if (_mine(x.key)) 'dans ta liste',
+                  ].join(' · ')),
+                  trailing: x.key.isEmpty ? null : const Icon(Icons.chevron_right),
+                  onTap: x.key.isEmpty ? null : () => openFriendPoem(context, x.key),
                 ),
               ),
             ),
@@ -155,7 +165,14 @@ class _FriendDetailScreenState extends State<FriendDetailScreen> {
             child: ListTile(
               leading: Icon(x.type == 'known' ? Icons.bookmark_added_outlined : Icons.auto_stories, color: cs.primary),
               title: Text(x.title, style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text([if (x.poet.isNotEmpty) x.poet, if (x.type == 'known') 'déjà su', _day(x.day)].join(' · ')),
+              subtitle: Text([
+                if (x.poet.isNotEmpty) x.poet,
+                if (x.type == 'known') 'déjà su',
+                _day(x.day),
+                if (_mine(x.key)) 'dans ta liste',
+              ].join(' · ')),
+              trailing: x.key.isEmpty ? null : const Icon(Icons.chevron_right),
+              onTap: x.key.isEmpty ? null : () => openFriendPoem(context, x.key),
             ),
           ),
         if (detail != null && detail!.activity.isNotEmpty) ...[
@@ -170,5 +187,23 @@ class _FriendDetailScreenState extends State<FriendDetailScreen> {
         ],
       ]),
     );
+  }
+}
+
+/// Ouvre un poème vu chez un ami pour le lire. S'il n'est pas encore dans la liste,
+/// la fiche propose de l'ajouter (« À apprendre ») ; sinon elle indique son statut, sans doublon.
+Future<void> openFriendPoem(BuildContext context, String key) async {
+  final st = context.read<AppState>();
+  final nav = Navigator.of(context);
+  if (st.has(key)) {
+    await nav.push(MaterialPageRoute(builder: (_) => PoemScreen(id: key)));
+    return;
+  }
+  final parsed = await loadParsed(context, key);
+  if (parsed == null) return;
+  if (st.has(parsed.page)) {
+    await nav.push(MaterialPageRoute(builder: (_) => PoemScreen(id: parsed.page)));
+  } else {
+    await nav.push(MaterialPageRoute(builder: (_) => PoemScreen(preview: parsed)));
   }
 }

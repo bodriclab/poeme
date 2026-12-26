@@ -77,11 +77,8 @@ class TodayScreen extends StatelessWidget {
           Padding(padding: const EdgeInsets.only(left: 4, bottom: 8), child: Text("Lis le poème, puis appuie sur « J'ai appris ce poème » : les révisions (demain, J+3, J+7…) apparaissent alors ici et dans le calendrier.", style: t.bodyMedium?.copyWith(color: cs.secondary))),
         ],
         if (showSuggestions) const SuggestionsSection(title: 'Trois poèmes au choix'),
-        if (!showSuggestions)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(onPressed: onGoToAdd, icon: const Icon(Icons.add), label: const Text('Chercher ou choisir un poème')),
-          ),
+        // Recherche visible pour ajouter un poème (remplace l'ancien petit bouton « + »).
+        const Padding(padding: EdgeInsets.only(top: 6, bottom: 4), child: AddPoemSearchBar()),
         if (up.isNotEmpty) ...[
           SectionTitle('À venir', trailing: TextButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CalendarScreen())), child: const Text('Calendrier'))),
           for (final p in up)

@@ -36,18 +36,21 @@ class PickerController extends ChangeNotifier {
 }
 
 class AddScreen extends StatelessWidget {
-  const AddScreen({super.key});
+  /// Place le curseur dans la barre de recherche (ouverture depuis un autre écran).
+  final bool autofocus;
+  const AddScreen({super.key, this.autofocus = false});
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Ajouter un poème')),
-        body: const SearchBrowse(),
+        body: SearchBrowse(autofocus: autofocus),
       );
 }
 
 /// Barre de recherche unique (titre, poète ou recueil) + parcours par poète.
 class SearchBrowse extends StatefulWidget {
   final PickerController? picker;
-  const SearchBrowse({super.key, this.picker});
+  final bool autofocus;
+  const SearchBrowse({super.key, this.picker, this.autofocus = false});
   @override
   State<SearchBrowse> createState() => _SearchBrowseState();
 }
@@ -124,6 +127,7 @@ class _SearchBrowseState extends State<SearchBrowse> {
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
         child: TextField(
           controller: ctrl,
+          autofocus: widget.autofocus,
           onChanged: _onChanged,
           textInputAction: TextInputAction.search,
           style: t.titleMedium,
