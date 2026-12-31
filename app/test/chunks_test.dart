@@ -43,8 +43,8 @@ Future<void> shot(WidgetTester tester, String name) async {
   await tester.runAsync(() async {
     final img = await boundary.toImage(pixelRatio: 2);
     final data = await img.toByteData(format: ui.ImageByteFormat.png);
-    Directory('/workspace/poeme-chunks-check').createSync(recursive: true);
-    File('/workspace/poeme-chunks-check/$name.png').writeAsBytesSync(data!.buffer.asUint8List());
+    final dir = Directory(Platform.environment['POEME_SHOTS'] ?? '${Directory.systemTemp.path}/poeme-chunks-check')..createSync(recursive: true);
+    File('${dir.path}/$name.png').writeAsBytesSync(data!.buffer.asUint8List());
   });
 }
 
