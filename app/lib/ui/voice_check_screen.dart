@@ -26,7 +26,11 @@ class VoiceCheckScreen extends StatefulWidget {
 
   /// Poème de la récitation du jour, pour proposer la note sur l'écran de résultat.
   final String? poemId;
-  const VoiceCheckScreen({super.key, required this.title, required this.poet, required this.lines, required this.origin, this.poemId});
+
+  /// Morceau récité, le cas échéant (apprentissage par morceaux).
+  final int? chunk;
+  const VoiceCheckScreen(
+      {super.key, required this.title, required this.poet, required this.lines, required this.origin, this.poemId, this.chunk});
 
   @override
   State<VoiceCheckScreen> createState() => _VoiceCheckScreenState();
@@ -183,7 +187,8 @@ class _VoiceCheckScreenState extends State<VoiceCheckScreen> {
     final id = widget.poemId!;
     if (st.poem(id) == null) return const [];
     final t = Theme.of(context).textTheme;
-    final preview = st.previewRatings(id);
+    final ci = widget.chunk;
+    final preview = ci == null ? st.previewRatings(id) : st.previewChunkRatings(id, ci);
     return [
       const SizedBox(height: 18),
       const Divider(),

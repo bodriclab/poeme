@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../core/chunks.dart';
 import '../core/dates.dart';
 import '../core/scheduler.dart';
 import '../core/grades.dart';
@@ -305,33 +306,70 @@ class AppState extends ChangeNotifier {
   PoemEntry? poem(String id) => poems[id];
   bool has(String id) => poems.containsKey(id);
 
-  List<PoemEntry> get dueToday {
+  /// Récitations de morceaux encore actives (poème en cours d'apprentissage par morceaux).
+  Iterable<(PoemEntry, int)> get _activeChunks sync* {
+    for (final p in poems.values) {
+      if (!p.inChunks) continue;
+      for (var i = 0; i < p.chunks.length; i++) {
+        if (p.chunks[i].learned && p.chunks[i].nextDue != null) yield (p, i);
+      }
+    }
+  }
+
+  List<ReviewItem> get dueToday {
     final t = today;
-    final l = active.where((p) => p.isDue(t)).toList()..sort((a, b) => a.nextDue!.compareTo(b.nextDue!));
+    final l = <ReviewItem>[
+      for (final p in active)
+        if (p.isDue(t)) ReviewItem(p),
+      for (final (p, i) in _activeChunks)
+        if (p.chunks[i].isDue(t)) ReviewItem(p, i),
+    ]..sort((a, b) => a.nextDue!.compareTo(b.nextDue!));
     return l;
   }
 
   /// Révisions à venir (hors celles dues aujourd'hui ou en retard), triées.
-  List<PoemEntry> get upcoming {
+  List<ReviewItem> get upcoming {
     final t = today;
-    final l = active.where((p) => p.nextDue != null && dateOnly(p.nextDue!).isAfter(t)).toList()
-      ..sort((a, b) => a.nextDue!.compareTo(b.nextDue!));
+    final l = <ReviewItem>[
+      for (final p in active)
+        if (p.nextDue != null && dateOnly(p.nextDue!).isAfter(t)) ReviewItem(p),
+      for (final (p, i) in _activeChunks)
+        if (dateOnly(p.chunks[i].nextDue!).isAfter(t)) ReviewItem(p, i),
+    ]..sort((a, b) => a.nextDue!.compareTo(b.nextDue!));
     return l;
   }
 
-  /// Poèmes à réviser un jour donné (aujourd'hui : y compris les retards).
-  List<PoemEntry> dueOn(DateTime day) {
+  /// Récitations prévues un jour donné (aujourd'hui : y compris les retards).
+  List<ReviewItem> dueOn(DateTime day) {
     final d = dateOnly(day);
     final t = today;
-    return active.where((p) {
-      if (p.nextDue == null) return false;
-      final nd = dateOnly(p.nextDue!);
+    bool on(DateTime? nextDue) {
+      if (nextDue == null) return false;
+      final nd = dateOnly(nextDue);
       return d == t ? !nd.isAfter(t) : nd == d;
-    }).toList();
+    }
+
+    return [
+      for (final p in active)
+        if (on(p.nextDue)) ReviewItem(p),
+      for (final (p, i) in _activeChunks)
+        if (on(p.chunks[i].nextDue)) ReviewItem(p, i),
+    ];
   }
 
-  Map<String, int> _loadExcluding(Set<String> ids) =>
-      Scheduler.buildLoad(active.where((p) => !ids.contains(p.id)).map((p) => p.nextDue), today);
+  /// Charge par jour, sans le poème [ids] (et tous ses morceaux).
+  Map<String, int> _loadExcluding(Set<String> ids) => Scheduler.buildLoad([
+        for (final p in active)
+          if (!ids.contains(p.id)) p.nextDue,
+        for (final (p, i) in _activeChunks)
+          if (!ids.contains(p.id)) p.chunks[i].nextDue,
+      ], today);
+
+  Map<String, int> _loadExcludingChunk(String id, int chunk) => Scheduler.buildLoad([
+        for (final p in active) p.nextDue,
+        for (final (p, i) in _activeChunks)
+          if (!(p.id == id && i == chunk)) p.chunks[i].nextDue,
+      ], today);
 
   DateTime? get lastLearnedOn {
     DateTime? d;
@@ -378,6 +416,14 @@ class AppState extends ChangeNotifier {
       if (p.status == PoemStatus.learned && p.learnedOn != null) days.add(dateOnly(p.learnedOn!));
       for (final h in p.history) {
         days.add(dateOnly(h.day));
+      }
+      if (p.inChunks) {
+        for (final c in p.chunks) {
+          if (c.learned && c.learnedOn != null) days.add(dateOnly(c.learnedOn!));
+          for (final h in c.history) {
+            days.add(dateOnly(h.day));
+          }
+        }
       }
     }
     var d = today;
@@ -426,6 +472,7 @@ class AppState extends ChangeNotifier {
     p.stage = 0;
     p.reviewCount = 0;
     p.history = [];
+    p.chunks = [];
     final load = _loadExcluding({id});
     p.nextDue = Scheduler.firstReview(today: t, load: load, perDay: settings.perDay);
     p.lastGap = 1;
@@ -513,6 +560,7 @@ class AppState extends ChangeNotifier {
     final load = _loadExcluding({id});
     final plan = Scheduler.planImport(items: [ImportRequest(id, level)], today: today, load: load, perDay: settings.perDay).single;
     p.status = PoemStatus.known;
+    p.chunks = [];
     p.level = level;
     p.stage = plan.stage;
     p.nextDue = plan.nextDue;
@@ -533,6 +581,87 @@ class AppState extends ChangeNotifier {
   void updateSettings(void Function(AppSettings s) f) {
     f(settings);
     _changed();
+  }
+
+
+  // ------------------------------------------------------------ morceaux
+
+  /// Le poème peut-il être proposé en morceaux ? (assez long pour au moins deux morceaux)
+  bool canLearnInChunks(PoemEntry p) => p.status == PoemStatus.queued && canSplitIntoChunks(p.lines);
+
+  /// Aperçu du découpage (nombre de vers par morceau), sans rien modifier.
+  List<int> chunkPreview(PoemEntry p) =>
+      [for (final s in splitIntoChunks(p.lines)) chunkVerses(p.lines, s.start, s.end)];
+
+  /// Active l'apprentissage par morceaux d'un poème « à apprendre ».
+  bool enableChunks(String id) {
+    final p = poems[id];
+    if (p == null || p.status != PoemStatus.queued || p.chunks.isNotEmpty) return false;
+    final spans = splitIntoChunks(p.lines);
+    if (spans.length < 2) return false;
+    p.chunks = [for (final s in spans) PoemChunk(start: s.start, end: s.end)];
+    _changed(reschedule: false);
+    return true;
+  }
+
+  /// Revient à l'apprentissage du poème entier (la progression des morceaux est abandonnée).
+  void disableChunks(String id) {
+    final p = poems[id];
+    if (p == null || p.chunks.isEmpty) return;
+    p.chunks = [];
+    _changed();
+  }
+
+  /// Un morceau vient d'être appris : sa première révision est planifiée comme pour un poème.
+  /// Si tous les morceaux sont appris, le poème entier devient « appris ».
+  /// Renvoie vrai si le poème entier est désormais appris.
+  bool markChunkLearned(String id, int index) {
+    final p = poems[id];
+    if (p == null || !p.inChunks || index < 0 || index >= p.chunks.length) return false;
+    final c = p.chunks[index];
+    if (!c.learned) {
+      final t = today;
+      c.learned = true;
+      c.learnedOn = t;
+      c.stage = 0;
+      c.reviewCount = 0;
+      c.history = [];
+      c.lastGap = 1;
+      c.nextDue = Scheduler.firstReview(today: t, load: _loadExcludingChunk(id, index), perDay: settings.perDay);
+    }
+    if (p.chunks.every((c) => c.learned)) {
+      markLearned(id); // efface les morceaux et planifie la première révision du poème entier
+      return true;
+    }
+    _changed();
+    return false;
+  }
+
+  /// Enregistre la récitation d'un morceau et planifie la suivante.
+  ReviewResult reviewChunk(String id, int index, Rating rating) {
+    final p = poems[id]!;
+    final c = p.chunks[index];
+    final t = today;
+    final res = Scheduler.applyRating(
+        stage: c.stage, rating: rating, today: t, load: _loadExcludingChunk(id, index), perDay: settings.perDay);
+    c.stage = res.stage;
+    c.nextDue = res.nextDue;
+    c.lastGap = res.gap;
+    c.lastReview = t;
+    c.reviewCount++;
+    c.history.add(ReviewLog(t, rating));
+    _changed();
+    return res;
+  }
+
+  /// Aperçu de l'intervalle prévu pour chaque note d'un morceau.
+  Map<Rating, ReviewResult> previewChunkRatings(String id, int index) {
+    final c = poems[id]!.chunks[index];
+    final load = _loadExcludingChunk(id, index);
+    return {
+      for (final r in Rating.values)
+        r: Scheduler.applyRating(stage: c.stage, rating: r, today: today, load: load, perDay: settings.perDay)
+    };
   }
 
   // ------------------------------------------------------------ suggestions
@@ -831,12 +960,17 @@ class AppState extends ChangeNotifier {
       final day = addDays(today, i);
       final when = DateTime(day.year, day.month, day.day, settings.reminderHour, settings.reminderMinute);
       if (!when.isAfter(now)) continue;
-      final due = act.where((p) => p.nextDue != null && !dateOnly(p.nextDue!).isAfter(day)).toList()
-        ..sort((a, b) => a.nextDue!.compareTo(b.nextDue!));
+      final dueItems = <ReviewItem>[
+        for (final p in act)
+          if (p.nextDue != null && !dateOnly(p.nextDue!).isAfter(day)) ReviewItem(p),
+        for (final (p, k) in _activeChunks)
+          if (!dateOnly(p.chunks[k].nextDue!).isAfter(day)) ReviewItem(p, k),
+      ]..sort((a, b) => a.nextDue!.compareTo(b.nextDue!));
+      final due = dueItems;
       final l = lastLearnedOn;
       final newDue = l == null || !addDays(l, settings.newPoemEveryDays).isAfter(day);
       if (due.isEmpty && !(newDue && i == 0)) continue;
-      final titles = due.map((p) => p.title).toList();
+      final titles = due.map((r) => r.isChunk ? '${r.poem.title} (${r.chunkLabel.toLowerCase()})' : r.poem.title).toList();
       final shown = titles.take(3).join(', ');
       final rest = titles.length - 3;
       final parts = <String>[];

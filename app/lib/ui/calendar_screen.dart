@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../core/dates.dart';
 import '../state/app_state.dart';
+import 'chunk_screen.dart';
 import 'poem_screen.dart';
 import 'recite_screen.dart';
 import 'widgets.dart';
@@ -61,10 +62,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
           for (final p in dayList)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: MyPoemTile(
-                poem: p,
+              child: ReviewItemTile(
+                item: p,
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => selected == st.today ? ReciteScreen(id: p.id) : PoemScreen(id: p.id))),
+                    builder: (_) => selected == st.today
+                        ? ReciteScreen(id: p.poem.id, chunk: p.chunk)
+                        : (p.isChunk ? ChunkScreen(id: p.poem.id, index: p.chunk!) : PoemScreen(id: p.poem.id)))),
               ),
             ),
         ],

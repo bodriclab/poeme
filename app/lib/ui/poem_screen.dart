@@ -7,6 +7,7 @@ import '../core/scheduler.dart';
 import '../models/poem.dart';
 import '../services/poem_parser.dart';
 import '../state/app_state.dart';
+import 'chunk_screen.dart';
 import 'recite_screen.dart';
 import 'suggest_poem.dart';
 import 'voice_check_screen.dart';
@@ -94,7 +95,11 @@ class _PoemScreenState extends State<PoemScreen> {
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 6, children: [
             Chip(label: Text('$verses vers'), visualDensity: VisualDensity.compact),
-            if (entry != null) Chip(label: Text(statusLabel(entry)), visualDensity: VisualDensity.compact),
+            if (entry != null)
+              Chip(
+                label: Text(entry.inChunks ? 'Par morceaux : ${entry.chunksLearned}/${entry.chunks.length} appris' : statusLabel(entry)),
+                visualDensity: VisualDensity.compact,
+              ),
             if (entry != null && entry.isActive && entry.nextDue != null)
               Chip(label: Text('Révision : ${nextDueLabel(entry, st.today)}'), visualDensity: VisualDensity.compact),
             if (entry != null && entry.status == PoemStatus.known && entry.level != null)
@@ -130,6 +135,7 @@ class _PoemScreenState extends State<PoemScreen> {
               Text('${(st.strengthOf(entry) * 100).round()} %', style: t.bodyMedium),
             ]),
           ],
+          if (entry != null) ChunkSection(poem: entry),
           const SizedBox(height: 18),
           Divider(color: cs.outlineVariant),
           const SizedBox(height: 18),
@@ -202,6 +208,18 @@ class _Actions extends StatelessWidget {
     }
     if (e.status == PoemStatus.queued) {
       // Entraînement : petit bouton facultatif pour se tester à voix haute pendant qu'on apprend.
+      if (e.inChunks) {
+        // Apprentissage par morceaux : chaque morceau a ses propres boutons ; ici, seulement
+        // la possibilité de déclarer le poème entier appris.
+        return SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            icon: const Icon(Icons.check),
+            label: const Text("J'ai appris le poème entier"),
+            onPressed: () => markLearnedWithFeedback(context, e.id),
+          ),
+        );
+      }
       return Row(children: [
         OutlinedButton.icon(
           icon: const Icon(Icons.mic_none),
@@ -219,7 +237,7 @@ class _Actions extends StatelessWidget {
         Expanded(
           child: FilledButton.icon(
             icon: const Icon(Icons.check),
-            label: const Text("J'ai appris ce poème"),
+            label: Text(e.inChunks ? "J'ai appris le poème entier" : "J'ai appris ce poème"),
             onPressed: () => markLearnedWithFeedback(context, e.id),
           ),
         ),

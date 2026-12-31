@@ -8,6 +8,7 @@ import '../services/poem_parser.dart';
 import '../services/wikisource.dart';
 import '../state/app_state.dart';
 import 'add_screen.dart';
+import 'chunk_screen.dart';
 import 'poem_screen.dart';
 
 class SectionTitle extends StatelessWidget {
@@ -139,7 +140,12 @@ class QueuedPoemCard extends StatelessWidget {
                     Text(poem.title, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w700), maxLines: 2, overflow: TextOverflow.ellipsis),
                     if (sub.isNotEmpty) Text(sub, style: t.bodyMedium?.copyWith(color: cs.secondary), maxLines: 1, overflow: TextOverflow.ellipsis),
                     const SizedBox(height: 6),
-                    Text('${poem.verses} vers · à apprendre', style: t.bodySmall),
+                    Text(
+                      poem.inChunks
+                          ? '${poem.verses} vers · par morceaux : ${poem.chunksLearned}/${poem.chunks.length} appris'
+                          : '${poem.verses} vers · à apprendre',
+                      style: t.bodySmall,
+                    ),
                   ]),
                 ),
                 const SizedBox(width: 4),
@@ -249,11 +255,22 @@ class LearnedButton extends StatelessWidget {
   final bool compact;
   const LearnedButton({super.key, required this.poem, this.compact = false});
   @override
-  Widget build(BuildContext context) => FilledButton.icon(
-        icon: const Icon(Icons.check),
-        label: Text(compact ? "J'ai appris ce poème" : "J'ai appris ce poème : planifier les révisions"),
-        onPressed: () => markLearnedWithFeedback(context, poem.id),
+  Widget build(BuildContext context) {
+    if (poem.inChunks) {
+      // Apprentissage par morceaux en cours : on ouvre la fiche pour continuer morceau par morceau,
+      // sans risquer de marquer tout le poème comme appris d'un seul appui.
+      return FilledButton.icon(
+        icon: const Icon(Icons.view_agenda_outlined),
+        label: const Text('Continuer les morceaux'),
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PoemScreen(id: poem.id))),
       );
+    }
+    return FilledButton.icon(
+      icon: const Icon(Icons.check),
+      label: Text(compact ? "J'ai appris ce poème" : "J'ai appris ce poème : planifier les révisions"),
+      onPressed: () => markLearnedWithFeedback(context, poem.id),
+    );
+  }
 }
 
 String nextDueLabel(PoemEntry p, DateTime today) {
@@ -320,4 +337,52 @@ class AddPoemSearchBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Tuile d'une récitation à faire : poème entier, ou morceau (« Morceau 2/4 »).
+class ReviewItemTile extends StatelessWidget {
+  final ReviewItem item;
+  final String? trailingText;
+  final VoidCallback? onTap;
+  const ReviewItemTile({super.key, required this.item, this.trailingText, this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    if (!item.isChunk) return MyPoemTile(poem: item.poem, trailingText: trailingText, onTap: onTap);
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    final p = item.poem;
+    final sub = [item.chunkLabel, if (p.poet.isNotEmpty) p.poet].join(' · ');
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap ?? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChunkScreen(id: p.id, index: item.chunk!))),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(p.title, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w700), maxLines: 2, overflow: TextOverflow.ellipsis),
+                Text(sub, style: t.bodyMedium?.copyWith(color: cs.primary), maxLines: 1, overflow: TextOverflow.ellipsis),
+                const SizedBox(height: 6),
+                Text('${p.chunkVerseCount(item.chunk!)} vers · apprentissage par morceaux', style: t.bodySmall?.copyWith(color: cs.secondary)),
+              ]),
+            ),
+            if (trailingText != null) ...[const SizedBox(width: 12), Text(trailingText!, style: t.bodyMedium, textAlign: TextAlign.right)],
+            const SizedBox(width: 4),
+            Icon(Icons.chevron_right, color: cs.outline),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Libellé de la prochaine révision d'une date.
+String dueLabelFor(DateTime? nextDue, DateTime today) {
+  if (nextDue == null) return '';
+  final n = daysBetween(today, nextDue);
+  if (n < 0) return 'en retard (${-n} j)';
+  if (n == 0) return "aujourd'hui";
+  if (n == 1) return 'demain';
+  return 'dans $n j';
 }

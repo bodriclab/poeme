@@ -100,7 +100,7 @@ void main() {
       expect(st.dueToday, isEmpty);
       expect(st.streak, 1);
       now = DateTime(2026, 12, 24, 8);
-      expect(st.dueToday.map((e) => e.id), ['P1']);
+      expect(st.dueToday.map((e) => e.poem.id), ['P1']);
       st.review('P1', Rating.bien);
       expect(p.stage, 1);
       expect(p.nextDue, DateTime(2026, 12, 26)); // J+3

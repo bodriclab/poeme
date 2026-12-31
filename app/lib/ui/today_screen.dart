@@ -55,10 +55,11 @@ class TodayScreen extends StatelessWidget {
           for (final p in due)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: MyPoemTile(
-                poem: p,
-                trailingText: nextDueLabel(p, st.today),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReciteScreen(id: p.id))),
+              child: ReviewItemTile(
+                item: p,
+                trailingText: dueLabelFor(p.nextDue, st.today),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => p.isChunk ? ReciteScreen(id: p.poem.id, chunk: p.chunk) : ReciteScreen(id: p.poem.id))),
               ),
             ),
         SectionTitle(st.newPoemDue ? "C'est le moment d'un nouveau poème" : 'Nouveau poème'),
@@ -84,7 +85,7 @@ class TodayScreen extends StatelessWidget {
           for (final p in up)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: MyPoemTile(poem: p, trailingText: relatif(p.nextDue!, st.today)),
+              child: ReviewItemTile(item: p, trailingText: relatif(p.nextDue!, st.today)),
             ),
         ],
       ]),
